@@ -1,7 +1,8 @@
 """A receiver for Reamer Research's relay: the process rr.Relay connects to.
 
 rr.Relay (reamer_relay_* in C and C++) sends the orders a strategy returns
-over a Unix domain socket and reads fills back. Something has to listen on
+over a Unix domain socket (loopback TCP on Windows, see relay_transport.py)
+and reads fills back. Something has to listen on
 that socket and talk to the broker. Without Reamer Server, that something is
 yours, and this file is a complete one in the standard library: the wire
 codec, a socket server, and a paper broker that fills orders against the bars
@@ -17,9 +18,10 @@ for real; the codec and the server stay as they are.
 Or run it as its own process, for a strategy in C++ or any other language:
 
     python3 live/relay_receiver.py /tmp/reamer-live.sock
+    python live\relay_receiver.py tcp://127.0.0.1:47380 --bars tcp://127.0.0.1:47381
 
-That serves the relay on the socket with a PaperBroker, and a bar channel on
-"<socket>.bars" so the other process can mark each bar. One text line per
+That serves the relay on the address with a PaperBroker, and a bar channel on
+"<socket>.bars" (or --bars) so the other process can mark each bar. One text line per
 bar, "<messages sent> <instrument> <ts> <open> <high> <low> <close>", answered
 "ok <fills so far>" once every relay message sent before it has arrived and
 the bar's fills are written to the relay socket, so a poll that follows reads
@@ -76,11 +78,11 @@ Wire format (Reamer Research 4.11.1 and later, ABI 8):
   NewOrder per position, cancel_all as one Cancel per resting order.
 """
 
-import os
-import socket
 import struct
 import sys
 import threading
+
+from relay_transport import accepted, listen, remove
 
 BUY, SELL = 0, 1
 MARKET, LIMIT, STOP = 0, 1, 2
@@ -182,7 +184,9 @@ def encode_update(intent_id, instrument, side, status, filled_qty, last_price,
 
 
 class Receiver:
-    """Listens on socket_path and hands each decoded message to broker.
+    """Listens on socket_path (a Unix socket path, or "tcp://127.0.0.1:PORT"
+    where PORT 0 picks a free port) and hands each decoded message to broker.
+    self.address is where rr.Relay connects, the port filled in.
 
     broker needs on_order(order, report), on_cancel(cancel, report) and
     on_replace(replace, report), where report(intent_id, instrument, side,
@@ -192,13 +196,8 @@ class Receiver:
     """
 
     def __init__(self, socket_path, broker):
-        self.socket_path, self.broker = str(socket_path), broker
-        if os.path.exists(self.socket_path):
-            os.unlink(self.socket_path)
-        self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._server.bind(self.socket_path)
-        os.chmod(self.socket_path, 0o600)
-        self._server.listen(8)
+        self.broker = broker
+        self._server, self.address = listen(socket_path)
         self._closed = False
         threading.Thread(target=self._accept, daemon=True).start()
 
@@ -208,7 +207,7 @@ class Receiver:
                 conn, _ = self._server.accept()
             except OSError:
                 return
-            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+            threading.Thread(target=self._serve, args=(accepted(conn),), daemon=True).start()
 
     def _serve(self, conn):
         lock = threading.Lock()
@@ -251,10 +250,7 @@ class Receiver:
     def close(self):
         self._closed = True
         self._server.close()
-        try:
-            os.unlink(self.socket_path)
-        except FileNotFoundError:
-            pass
+        remove(self.address)
 
     def __enter__(self):
         return self
@@ -402,14 +398,9 @@ class PaperBroker:
 def serve_bars(path, broker):
     """The bar channel for a receiver run as its own process (see the module
     docstring): mark each bar a client sends, after the relay messages it
-    names, and answer once the fills are on the relay socket."""
-    path = str(path)
-    if os.path.exists(path):
-        os.unlink(path)
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(path)
-    os.chmod(path, 0o600)
-    server.listen(8)
+    names, and answer once the fills are on the relay socket. Returns
+    (server, address), the address with any port 0 filled in."""
+    server, address = listen(path)
 
     def serve(conn):
         with conn, conn.makefile('rw', newline='\n') as f:
@@ -430,36 +421,49 @@ def serve_bars(path, broker):
                 conn, _ = server.accept()
             except OSError:
                 return
-            threading.Thread(target=serve, args=(conn,), daemon=True).start()
+            threading.Thread(target=serve, args=(accepted(conn),), daemon=True).start()
 
     threading.Thread(target=accept, daemon=True).start()
-    return server
+    return server, address
 
 
 def main(argv=None):
     import argparse
     import signal
+    from relay_transport import bars_address, default_address
     ap = argparse.ArgumentParser(description='A paper receiver for the relay, with a bar channel '
                                              'at <socket>.bars (see this file\'s docstring).')
-    ap.add_argument('socket', nargs='?', default='/tmp/reamer-live.sock')
+    ap.add_argument('socket', nargs='?', default=default_address('reamer-live'),
+                    help='a Unix socket path, or tcp://127.0.0.1:PORT (Windows)')
+    ap.add_argument('--bars', help='the bar channel\'s address (default <socket>.bars, '
+                                   'or a free port for tcp://)')
     args = ap.parse_args(argv)
-    # Block SIGINT and SIGTERM before any thread or socket exists, then wait
-    # for one with sigwait: no signal can arrive between a check and a wait.
     stop = {signal.SIGINT, signal.SIGTERM}
-    signal.pthread_sigmask(signal.SIG_BLOCK, stop)
+    if hasattr(signal, 'pthread_sigmask'):
+        # Block SIGINT and SIGTERM before any thread or socket exists, then
+        # wait for one with sigwait: no signal can arrive between a check and
+        # a wait.
+        signal.pthread_sigmask(signal.SIG_BLOCK, stop)
+        wait = lambda: signal.sigwait(stop)
+    else:   # Windows: Ctrl-C raises KeyboardInterrupt in the main thread
+        stopped = threading.Event()
+        signal.signal(signal.SIGTERM, lambda *_: stopped.set())
+        def wait():
+            try:
+                while not stopped.wait(0.5):
+                    pass
+            except KeyboardInterrupt:
+                pass
     broker = PaperBroker()
-    with Receiver(args.socket, broker):
-        bars = serve_bars(args.socket + '.bars', broker)
-        print(f'paper receiver on {args.socket}, bars on {args.socket}.bars; Ctrl-C to stop',
+    with Receiver(args.socket, broker) as receiver:
+        bars, bars_at = serve_bars(args.bars or bars_address(receiver.address), broker)
+        print(f'paper receiver on {receiver.address}, bars on {bars_at}; Ctrl-C to stop',
               flush=True)
         try:
-            signal.sigwait(stop)
+            wait()
         finally:
             bars.close()
-            try:
-                os.unlink(args.socket + '.bars')
-            except FileNotFoundError:
-                pass
+            remove(bars_at)
         print(f'{len(broker.fills)} fills')
 
 

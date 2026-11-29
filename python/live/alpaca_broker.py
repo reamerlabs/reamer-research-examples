@@ -4,10 +4,12 @@ on_bar's orders go to your Alpaca paper account and its fills come back to
 rr.Relay as positions. Standard library only; paper-api.alpaca.markets only.
 
     from relay_receiver import Receiver
+    from relay_transport import default_address
     from alpaca_broker import AlpacaPaperBroker
 
     broker = AlpacaPaperBroker()   # ALPACA_API_KEY_ID, ALPACA_API_SECRET_KEY
-    with broker, Receiver(sock, broker), rr.Relay(sock, ['SPY']) as relay:
+    with broker, Receiver(default_address('reamer-live'), broker) as receiver, \
+            rr.Relay(receiver.address, ['SPY']) as relay:
         ...   # on each closed bar: broker.mark('SPY', bar), then relay.send(...)
 
 Stocks and ETFs: an entry with a take profit and a stop loss is a bracket

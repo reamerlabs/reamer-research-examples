@@ -8,11 +8,13 @@
 //   2. Your strategy. The quickstart's ATR band rule, over a rolling window
 //      of the last 20 bars, as a backtest's on_bar sees it.
 //   3. rr::Relay, which sends the orders the rule makes to a receiver over a
-//      Unix socket and reads the fills back as positions.
+//      Unix socket (loopback TCP on Windows) and reads the fills back as
+//      positions.
 //
 // The receiver is python/live/relay_receiver.py (standard library only),
 // started by this program with a PaperBroker that fills against the bars.
-// It also listens on "<socket>.bars", where this program marks each bar so
+// It also listens on a bar channel ("<socket>.bars", or a second loopback
+// port on Windows), where this program marks each bar so
 // the broker can fill what rests. For real orders, put your broker's API
 // behind the receiver instead; a broker needs no bar channel.
 //
@@ -21,17 +23,13 @@
 //   ./live_paper bars.csv --no-receiver /tmp/r.sock
 //                                      # use a receiver you started yourself:
 //                                      #   python3 python/live/relay_receiver.py /tmp/r.sock
+//   live_paper.exe bars.csv --no-receiver tcp://127.0.0.1:47380 --bars tcp://127.0.0.1:47381
+//                                      # the same on Windows
 //
 // The relay needs a Reamer Research licence: Evaluation Mode has no live
 // trading, so rr::Relay throws a licence error until one is activated.
-// Linux and macOS (Windows through WSL2).
+// Linux, macOS and Windows. live_support.hpp holds the operating-system parts.
 #include <reamer_research.hpp>
-
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <sys/wait.h>
-#include <signal.h>
-#include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
@@ -46,6 +44,7 @@
 #include <vector>
 
 #include "../examples/sample_bars.hpp"
+#include "live_support.hpp"
 namespace rr = reamer_research;
 namespace fs = std::filesystem;
 
@@ -78,81 +77,46 @@ std::optional<rr::Order> atr_bands(const Window& w, double position) {
   return std::nullopt;
 }
 
-// A line-based client for the receiver's bar channel.
+// The receiver's bar channel: one line per bar, answered "ok <fills so far>".
 class BarChannel {
  public:
-  explicit BarChannel(const fs::path& path) {
-    fd_ = ::socket(AF_UNIX, SOCK_STREAM, 0);
-    sockaddr_un addr{};
-    addr.sun_family = AF_UNIX;
-    std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
-    if (fd_ < 0 || ::connect(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0)
-      throw std::runtime_error("cannot connect to the bar channel " + path.string());
-  }
-  ~BarChannel() { if (fd_ >= 0) ::close(fd_); }
-  BarChannel(const BarChannel&) = delete;
-  BarChannel& operator=(const BarChannel&) = delete;
+  explicit BarChannel(const std::string& address) : socket_(address, 5000) {}
 
   // Mark one bar after the relay messages sent so far; returns fills so far.
   long mark(uint64_t messages_sent, const std::string& instrument, const rr::Bar& b) {
     char line[256];
-    int n = std::snprintf(line, sizeof line, "%llu %s %lld %.17g %.17g %.17g %.17g\n",
-                          static_cast<unsigned long long>(messages_sent), instrument.c_str(),
-                          static_cast<long long>(b.ts), b.open, b.high, b.low, b.close);
-    if (::write(fd_, line, size_t(n)) != n) throw std::runtime_error("bar channel write failed");
-    std::string reply;
-    for (char c; reply.empty() || reply.back() != '\n';) {
-      if (::read(fd_, &c, 1) != 1) throw std::runtime_error("bar channel closed");
-      reply += c;
-    }
+    std::snprintf(line, sizeof line, "%llu %s %lld %.17g %.17g %.17g %.17g\n",
+                  static_cast<unsigned long long>(messages_sent), instrument.c_str(),
+                  static_cast<long long>(b.ts), b.open, b.high, b.low, b.close);
+    std::string reply = socket_.ask(line);
     if (reply.rfind("ok ", 0) != 0) throw std::runtime_error("receiver: " + reply);
     return std::stol(reply.substr(3));
   }
 
  private:
-  int fd_ = -1;
+  live_support::LineSocket socket_;
 };
 
-// Start python/live/relay_receiver.py on `sock` and wait for its bar channel.
-pid_t start_receiver(const fs::path& sock) {
+// Start python/live/relay_receiver.py on the two addresses. BarChannel's
+// connect retries until it is listening.
+live_support::Process start_receiver(const std::string& relay, const std::string& bars) {
   fs::path script;
   for (const char* up : {".", "..", "../..", "../../.."}) {
     auto p = fs::path(up) / "python" / "live" / "relay_receiver.py";
     if (fs::exists(p)) { script = p; break; }
   }
   if (script.empty()) throw std::runtime_error("python/live/relay_receiver.py not found; run from the kit");
-  pid_t pid = fork();
-  if (pid == 0) {
-    execlp("python3", "python3", script.c_str(), sock.c_str(), static_cast<char*>(nullptr));
-    _exit(127);
-  }
-  fs::path bars = sock.string() + ".bars";
-  for (int i = 0; i < 100 && !fs::exists(bars); ++i)
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-  if (!fs::exists(bars)) throw std::runtime_error("the receiver did not start");
-  return pid;
+  return live_support::Process({live_support::python(), script.string(), relay, "--bars", bars});
 }
-
-// Stops the receiver this program started, however main() ends: SIGTERM,
-// then SIGKILL if it has not exited within three seconds.
-struct Child {
-  pid_t pid = 0;
-  ~Child() {
-    if (pid <= 0) return;
-    kill(pid, SIGTERM);
-    for (int i = 0; i < 60; ++i) {
-      if (waitpid(pid, nullptr, WNOHANG) == pid) return;
-      std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
-    kill(pid, SIGKILL);
-    waitpid(pid, nullptr, 0);
-  }
-};
 
 std::string utc(int64_t epoch) {
   std::time_t t = epoch;
   std::tm tm{};
+#ifdef _WIN32
+  gmtime_s(&tm, &t);
+#else
   gmtime_r(&t, &tm);
+#endif
   char out[20];
   std::strftime(out, sizeof out, "%Y-%m-%d %H:%M", &tm);
   return out;
@@ -160,16 +124,30 @@ std::string utc(int64_t epoch) {
 
 int main(int argc, char** argv) try {
   fs::path csv = sample_bars(argc, argv);
-  fs::path sock = fs::temp_directory_path() / "reamer-live-paper-cpp.sock";
-  bool own_receiver = true;
-  for (int i = 1; i < argc; ++i)
-    if (std::strcmp(argv[i], "--no-receiver") == 0 && i + 1 < argc) sock = argv[i + 1], own_receiver = false;
-  Child receiver;
-  if (own_receiver) receiver.pid = start_receiver(sock);
+#ifdef _WIN32
+  std::string sock = live_support::free_loopback_address();
+  std::string bars_at = live_support::free_loopback_address();
+#else
+  std::string sock = (fs::temp_directory_path() / "reamer-live-paper-cpp.sock").string();
+  std::string bars_at = sock + ".bars";
+#endif
+  bool own_receiver = true, bars_given = false;
+  for (int i = 1; i < argc; ++i) {
+    if (std::strcmp(argv[i], "--no-receiver") == 0 && i + 1 < argc) {
+      sock = argv[++i], own_receiver = false;
+      if (!bars_given) bars_at = sock + ".bars";
+    } else if (std::strcmp(argv[i], "--bars") == 0 && i + 1 < argc) {
+      bars_at = argv[++i], bars_given = true;
+    }
+  }
+  if (!own_receiver && live_support::is_tcp(sock) && !bars_given)
+    throw std::runtime_error("a tcp:// receiver needs --bars tcp://127.0.0.1:PORT as well");
+  live_support::Process receiver;
+  if (own_receiver) receiver = start_receiver(sock, bars_at);
 
   const std::string ticker = "SAMPLE";
   long fills = 0;
-  BarChannel bars(sock.string() + ".bars");
+  BarChannel bars(bars_at);
   rr::Relay relay(sock, {ticker});
   Window window;
   for (const rr::Bar& bar : rr::load_csv(csv)) {

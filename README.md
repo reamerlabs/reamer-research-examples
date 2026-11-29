@@ -20,8 +20,8 @@ at 6,500 to 37,000. Versions are pinned and the raw results are public.
 
 The engine is on PyPI as
 [reamer-research](https://pypi.org/project/reamer-research/), free and with
-no key. With Python 3.9 or later, on Linux x86_64 (and Windows under WSL2)
-or macOS on Apple silicon:
+no key. With Python 3.9 or later, on Linux x86_64, macOS on Apple silicon
+or Windows x64 (`python` in place of `python3` there):
 
 ```bash
 pip install reamer-research
@@ -163,8 +163,12 @@ c++ -std=c++20 -O2 cpp/live/live_paper.cpp -I$KIT/include -L$KIT/lib -lreamer_re
 ./live_paper                                 # replay python/sample_data/SAMPLE_5min.csv
 ```
 
-The relay needs a licence; Evaluation Mode has no live trading. Linux and
-macOS, and Windows through WSL2. The steps, the wire format and what the
+On Windows, build it with CMake and `find_package(ReamerResearch)`, copying
+`${ReamerResearch_DLL}` beside the program; the kit's `cpp/README.md` has
+the lines. The receiver listens on a loopback TCP port there.
+
+The relay needs a licence; Evaluation Mode has no live trading. Linux, macOS
+and Windows. The steps, the wire format and what the
 relay sends are in
 [Live trading with Reamer Research](https://reamerlabs.com/docs/research-live).
 

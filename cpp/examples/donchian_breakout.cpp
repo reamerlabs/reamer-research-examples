@@ -38,7 +38,11 @@ double channel_low(const rr::Column& l, size_t period) {
 std::string utc(int64_t epoch) {
   std::time_t t = epoch;
   std::tm tm{};
+#ifdef _WIN32
+  gmtime_s(&tm, &t);
+#else
   gmtime_r(&t, &tm);
+#endif
   char out[32];
   std::strftime(out, sizeof out, "%Y-%m-%d %H:%M:%S", &tm);
   return out;

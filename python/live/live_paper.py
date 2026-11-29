@@ -8,7 +8,8 @@ live takes three parts, and this script has all of them:
      called once per closed bar with a LiveData built from that window. It
      reads close, high, low and position(), which LiveData provides.
   3. rr.Relay, which sends the orders on_bar returns to a receiver over a
-     Unix socket and reads the fills back as positions. The receiver here is
+     Unix socket (loopback TCP on Windows) and reads the fills back as
+     positions. The receiver here is
      relay_receiver.PaperBroker, which fills against the bars, or with
      --alpaca-paper, alpaca_broker.AlpacaPaperBroker, which sends them to
      your Alpaca paper account. For another broker, put its API behind the
@@ -24,19 +25,19 @@ live takes three parts, and this script has all of them:
 
 The relay needs a Reamer Research licence: Evaluation Mode has no live
 trading, so rr.Relay raises a licence error until one is activated.
-Linux and macOS (Windows through WSL2).
+Linux, macOS and Windows.
 """
 import argparse
 import contextlib
 import pathlib
 import sys
-import tempfile
 import time
 
 import numpy as np
 import reamer_research as rr
 
 from relay_receiver import Receiver, PaperBroker
+from relay_transport import default_address
 
 HERE = pathlib.Path(__file__).resolve().parent
 LOOKBACK = 20
@@ -157,7 +158,6 @@ def main():
         ap.error('--alpaca-paper trades the live bars of --alpaca SYMBOL')
 
     ticker = args.alpaca or 'SAMPLE'
-    sock = pathlib.Path(tempfile.gettempdir()) / 'reamer-live-paper.sock'
     if args.alpaca_paper:
         from alpaca_broker import AlpacaPaperBroker, AlpacaError
         try:
@@ -169,7 +169,8 @@ def main():
     else:
         broker = PaperBroker()
     stop = broker if args.alpaca_paper else contextlib.nullcontext()
-    with stop, Receiver(sock, broker), rr.Relay(sock, [ticker]) as relay:
+    with stop, Receiver(default_address('reamer-live-paper'), broker) as receiver, \
+            rr.Relay(receiver.address, [ticker]) as relay:
         data = LiveData([ticker], LOOKBACK, relay)
         feed = alpaca(ticker, LOOKBACK) if args.alpaca else ((b, True) for b in replay(args.csv))
         try:
