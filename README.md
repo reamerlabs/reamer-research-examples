@@ -18,13 +18,13 @@ at 6,500 to 37,000. Versions are pinned and the raw results are public.
 
 ## Get the engine
 
-The engine is on PyPI as
-[reamer-research](https://pypi.org/project/reamer-research/), free and with
+The engine is on PyPI as the Reamer Research Python library,
+[reamer-py](https://pypi.org/project/reamer-py/), free and with
 no key. With Python 3.9 or later, on Linux x86_64, macOS on Apple silicon
 or Windows x64 (`python` in place of `python3` there):
 
 ```bash
-pip install reamer-research
+pip install reamer-py
 git clone https://github.com/reamerlabs/reamer-research-examples
 cd reamer-research-examples/python
 python3 examples/quickstart.py

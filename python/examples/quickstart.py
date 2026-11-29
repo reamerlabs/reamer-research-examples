@@ -4,7 +4,7 @@ trade diagnostics tool.
 Fades a close more than two ATRs from its 20-bar mean, targets the mean and
 stops two ATRs further out.
 
-    pip install reamer-research           (once: from PyPI, or the wheel in the
+    pip install reamer-py                 (once: from PyPI, or the wheel in the
                                            kit's python/)
     python3 python/examples/quickstart.py [bars.csv] [--class | --object]
 
