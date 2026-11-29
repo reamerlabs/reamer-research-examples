@@ -1,8 +1,7 @@
 """Alpaca paper trading behind the relay: a broker for relay_receiver.Receiver.
 
-The orders on_bar returns go to your Alpaca paper account and its fills come
-back to rr.Relay as positions. Standard library only. Paper only: the
-account's URL is fixed to paper-api.alpaca.markets, so no real money moves.
+on_bar's orders go to your Alpaca paper account and its fills come back to
+rr.Relay as positions. Standard library only; paper-api.alpaca.markets only.
 
     from relay_receiver import Receiver
     from alpaca_broker import AlpacaPaperBroker
@@ -18,13 +17,11 @@ place cancels the group and submits what is left. A close first cancels the
 instrument's resting exits, which hold the shares.
 
 Crypto (BTC/USD): Alpaca has no stop, bracket or OCO crypto orders and no
-crypto shorts. A stop entry is refused; the take profit and stop loss are
-watched here on each bar passed to mark() and sent as market orders, the
-stop first.
+crypto shorts. Stop entries are refused; the exits fire from the bars passed
+to mark(), the stop first, as market orders.
 
-Fills come from polling Alpaca's order list every second. gtc and ioc map to
-Alpaca's; good-till-date is refused. Orders and positions stay in the paper
-account when the program stops, with the bracket and OCO exits still on.
+Fills are polled every second. gtc and ioc map to Alpaca's; good-till-date
+is refused. Orders and positions stay in the account when the program stops.
 """
 import datetime
 import os
@@ -40,12 +37,9 @@ TYPE = {MARKET: 'market', LIMIT: 'limit', STOP: 'stop'}
 
 
 class AlpacaPaperBroker:
-    """A relay_receiver broker that trades your Alpaca paper account.
-
-    api_key_id and api_secret_key default to ALPACA_API_KEY_ID and
-    ALPACA_API_SECRET_KEY. fills lists (intent_id, instrument, side, qty,
-    price, epoch s) as Alpaca reports them; account is Alpaca's account
-    record at start."""
+    """Keys default to ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY. fills
+    lists Alpaca's fills as (intent_id, instrument, side, qty, price, epoch
+    s); account is Alpaca's account record at start."""
 
     def __init__(self, api_key_id=None, api_secret_key=None, base_url=PAPER_URL, poll=1.0):
         key_id = api_key_id or os.environ.get('ALPACA_API_KEY_ID')
@@ -63,6 +57,7 @@ class AlpacaPaperBroker:
         self._cum = {}        # intent id -> filled qty over all its Alpaca orders
         self._retired = set() # Alpaca ids this broker cancelled to resubmit
         self._asked = set()   # exits the relay cancelled
+        self._scale = {}      # crypto intent id -> the relay's qty per Alpaca qty
         self._n = 0
         self._since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=5)
         self.account = self._api.call('GET', '/v2/account')
@@ -119,8 +114,7 @@ class AlpacaPaperBroker:
         self._groups[base] = g
         return g
 
-    def _exit_side(self, g):
-        return SELL if g['side'] == BUY else BUY
+    def _exit_side(self, g): return SELL if g['side'] == BUY else BUY
 
     def _entry_body(self, g, qty):
         o = g['entry']
@@ -191,7 +185,10 @@ class AlpacaPaperBroker:
                         self._free_exits(sym)
                     g = self._group(iid, sym, o['side'], o['quantity'], o, report)
                     g['tp'], g['sl'] = o['take_profit'], o['stop_loss']
-                    self._submit(g, iid, self._entry_body(g, o['quantity']))
+                    qty = o['quantity']
+                    if is_crypto(sym) and o['side'] == SELL:
+                        qty = self._held(iid, sym, qty)
+                    self._submit(g, iid, self._entry_body(g, qty))
                     report(iid, sym, o['side'], NEW, 0.0, 0.0)
             except AlpacaError as e:
                 report(iid, sym, o['side'], REJECTED, 0.0, 0.0, reason=str(e))
@@ -211,6 +208,19 @@ class AlpacaPaperBroker:
             return   # its partner is the next message
         self._submit_exits(g)
 
+    def _held(self, intent, sym, qty):
+        """Alpaca takes its crypto fee in the coin bought, so a sell of the
+        whole position is capped at what the account holds; its fill counts
+        as the full quantity to the relay."""
+        try:
+            held = float(self._api.call('GET', f'/v2/positions/{sym.replace("/", "")}')['qty_available'])
+        except AlpacaError:
+            return qty   # no position: Alpaca refuses the sell, as it should
+        if 0 < held < qty:
+            self._scale[intent] = qty / held
+            return held
+        return qty
+
     def _free_exits(self, sym):
         """A close needs the shares the instrument's resting exits hold."""
         for g in self._groups.values():
@@ -227,9 +237,7 @@ class AlpacaPaperBroker:
             base = t[:-3] if is_exit(t) else t
             g = self._groups.get(base)
             try:
-                if g is None:
-                    pass
-                elif is_exit(t):
+                if g is not None and is_exit(t):
                     self._asked.add(t)
                     active = g['filled'] > 0 and g[t[-2:]]
                     g[t[-2:]] = 0.0
@@ -238,7 +246,7 @@ class AlpacaPaperBroker:
                     if active:
                         report(t, g['instrument'], self._exit_side(g), CANCELLED,
                                self._cum.get(t, 0.0), 0.0)
-                elif g['live'].get(t):
+                elif g is not None and g['live'].get(t):
                     self._api.call('DELETE', f'/v2/orders/{g["live"][t]}')
             except AlpacaError as e:
                 print(f'alpaca: cancel {t}: {e}', flush=True)
@@ -307,8 +315,8 @@ class AlpacaPaperBroker:
                     continue
                 g['done'] = True
                 intent = g['base'] + (':sl' if hit_sl else ':tp')
-                body = {'side': 'sell' if long else 'buy', 'type': 'market',
-                        'qty': num(g['filled']), 'time_in_force': 'gtc'}
+                body = {'side': 'sell' if long else 'buy', 'type': 'market', 'time_in_force': 'gtc',
+                        'qty': num(self._held(intent, instrument, g['filled']) if long else g['filled'])}
                 try:
                     self._submit(g, intent, body)
                 except AlpacaError as e:
@@ -339,6 +347,7 @@ class AlpacaPaperBroker:
                 g['done'] = st == 'filled' or g['done']
             elif g['entry'] is not None:
                 g['filled'] += inc
+            cum = round(cum * self._scale.get(intent, 1.0), 9)
             report(intent, sym, side, FILLED if st == 'filled' else PARTIAL, cum, px)
         elif st in GONE and x['id'] not in self._retired:
             if not is_exit(intent) or intent in self._asked:
