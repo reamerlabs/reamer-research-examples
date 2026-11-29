@@ -9,19 +9,25 @@ live takes three parts, and this script has all of them:
      reads close, high, low and position(), which LiveData provides.
   3. rr.Relay, which sends the orders on_bar returns to a receiver over a
      Unix socket and reads the fills back as positions. The receiver here is
-     relay_receiver.PaperBroker, which fills against the bars. For real
-     orders, put your broker's API behind the receiver instead.
+     relay_receiver.PaperBroker, which fills against the bars, or with
+     --alpaca-paper, alpaca_broker.AlpacaPaperBroker, which sends them to
+     your Alpaca paper account. For another broker, put its API behind the
+     receiver the same way.
 
     python3 live/live_paper.py                  # replay sample_data/SAMPLE_5min.csv
     python3 live/live_paper.py bars.csv         # replay your own bars
     python3 live/live_paper.py --alpaca BTC/USD # Alpaca's free 1-minute crypto
                                                 # bars, no key, until Ctrl-C
+    python3 live/live_paper.py --alpaca SPY --alpaca-paper
+        # Alpaca's 1-minute IEX bars for SPY, orders to your Alpaca paper
+        # account (ALPACA_API_KEY_ID, ALPACA_API_SECRET_KEY); crypto too
 
 The relay needs a Reamer Research licence: Evaluation Mode has no live
 trading, so rr.Relay raises a licence error until one is activated.
 Linux and macOS (Windows through WSL2).
 """
 import argparse
+import contextlib
 import pathlib
 import sys
 import tempfile
@@ -111,22 +117,24 @@ def replay(path):
 
 
 def alpaca(symbol, warmup):
-    """Alpaca's free 1-minute crypto bars, each once its minute has closed.
-    The first `warmup` closed bars fill the window without trading on them."""
+    """Alpaca's 1-minute bars, each once its minute has closed: crypto
+    (BTC/USD) with no key, stocks from the free IEX feed with one. The first
+    `warmup` closed bars fill the window without trading on them."""
     sys.path.insert(0, str(HERE.parent))
-    from fetchers.alpaca_bars import fetch_alpaca_crypto
+    from fetchers.alpaca_bars import fetch_alpaca_crypto, fetch_alpaca_stocks
+    fetch = fetch_alpaca_crypto if '/' in symbol else fetch_alpaca_stocks
 
     def closed_since(minutes):
         now = time.time()
         start = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - 60 * minutes))
         end = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))
         try:
-            bars = fetch_alpaca_crypto([symbol], '1Min', start, end)[symbol]
+            bars = fetch([symbol], '1Min', start, end)[symbol]
         except RuntimeError:          # no trades yet in that span
             return []
         return [b for b in bars if b['ts'] + 60 <= now]
 
-    history = closed_since(warmup * 4)[-warmup:]
+    history = closed_since(warmup * 4 if '/' in symbol else 4 * 24 * 60)[-warmup:]
     for bar in history:
         yield bar, False
     last = int(history[-1]['ts']) if history else 0
@@ -141,13 +149,27 @@ def alpaca(symbol, warmup):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('csv', nargs='?', default=HERE.parent / 'sample_data' / 'SAMPLE_5min.csv')
-    ap.add_argument('--alpaca', metavar='SYMBOL', help='e.g. BTC/USD')
+    ap.add_argument('--alpaca', metavar='SYMBOL', help='e.g. BTC/USD, or SPY with a key')
+    ap.add_argument('--alpaca-paper', action='store_true',
+                    help='send the orders to your Alpaca paper account')
     args = ap.parse_args()
+    if args.alpaca_paper and not args.alpaca:
+        ap.error('--alpaca-paper trades the live bars of --alpaca SYMBOL')
 
     ticker = args.alpaca or 'SAMPLE'
     sock = pathlib.Path(tempfile.gettempdir()) / 'reamer-live-paper.sock'
-    broker = PaperBroker()
-    with Receiver(sock, broker), rr.Relay(sock, [ticker]) as relay:
+    if args.alpaca_paper:
+        from alpaca_broker import AlpacaPaperBroker, AlpacaError
+        try:
+            broker = AlpacaPaperBroker()
+        except (ValueError, AlpacaError) as e:
+            sys.exit(str(e))
+        print(f'Alpaca paper account {broker.account.get("account_number", "")}, '
+              f'cash {broker.account.get("cash", "?")}')
+    else:
+        broker = PaperBroker()
+    stop = broker if args.alpaca_paper else contextlib.nullcontext()
+    with stop, Receiver(sock, broker), rr.Relay(sock, [ticker]) as relay:
         data = LiveData([ticker], LOOKBACK, relay)
         feed = alpaca(ticker, LOOKBACK) if args.alpaca else ((b, True) for b in replay(args.csv))
         try:

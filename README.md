@@ -143,12 +143,16 @@ the fills back. `python/live/` has all of it, standard library only, and
 | Path | What it is |
 |---|---|
 | [`live/relay_receiver.py`](python/live/relay_receiver.py) | A complete receiver: the relay's wire format, a socket server, and `PaperBroker`, which fills orders against your bars. Swap `PaperBroker` for your broker's API to trade for real. |
-| [`live/live_paper.py`](python/live/live_paper.py) | The quickstart's `on_bar`, unchanged, run live against `PaperBroker`: a CSV replayed bar by bar, or Alpaca's free 1-minute crypto bars with no key. |
+| [`live/alpaca_broker.py`](python/live/alpaca_broker.py) | `AlpacaPaperBroker`, the receiver's broker for your Alpaca paper account: stock entries go as bracket orders, so Alpaca holds the take profit and stop loss, and fills come back as positions. Crypto exits are watched on each bar, since Alpaca has no crypto brackets. |
+| [`live/live_paper.py`](python/live/live_paper.py) | The quickstart's `on_bar`, unchanged, run live against `PaperBroker`: a CSV replayed bar by bar, or Alpaca's free 1-minute crypto bars with no key. With `--alpaca-paper`, its orders go to your Alpaca paper account. |
 | [`cpp/live/live_paper.cpp`](cpp/live/live_paper.cpp) | The quickstart's rule in C++ through `rr::Relay`, against the same receiver, which it starts itself. It reports the same fills and position as `live_paper.py`. |
 
 ```bash
 python3 live/live_paper.py                   # replay sample_data/SAMPLE_5min.csv
 python3 live/live_paper.py --alpaca BTC/USD  # live 1-minute bars, Ctrl-C to stop
+
+export ALPACA_API_KEY_ID=... ALPACA_API_SECRET_KEY=...   # your paper account's keys
+python3 live/live_paper.py --alpaca SPY --alpaca-paper  # orders to Alpaca paper
 ```
 
 From C++, with the kit unpacked at `$KIT`, from the repository root:
