@@ -163,6 +163,9 @@ python3 live/live_paper.py --alpaca AAPL --venue ibkr   # orders to TWS paper
 
 Real money takes `--live` with `--limits max_notional=...,max_position=...`:
 the script asks you to type the account id and `yes` before it starts.
+A symbol can have its own limits, which replace the account-wide ones for it:
+`--limits max_position=10,max_position@BTC/USD=0.5`. A limit of 0 blocks new
+entries; closes always go through.
 
 From C++, with the kit unpacked at `$KIT`, from the repository root:
 

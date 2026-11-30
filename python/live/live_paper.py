@@ -42,7 +42,8 @@ gives on_bar data.exogenous(ticker) from the backtest's sidecar;
 LiveData.set_exogenous() adds values live.
 
 Real money: add --live and --limits max_notional=5000,max_position=20 (plus
-symbols=, max_qty=, max_open_orders= if wanted). The script asks you to type
+symbols=, max_qty=, max_open_orders= if wanted). KEY@SYMBOL=VALUE sets one
+symbol's own limit: max_position@BTC/USD=0.5. The script asks you to type
 the account id, shows the account and the limits, and starts only when you
 type yes. Nothing else switches a broker to real money.
 
@@ -195,7 +196,8 @@ def ccxt_bars(ex, symbol, warmup):
 
 
 def parse_limits(text):
-    """'max_notional=5000,max_position=20,symbols=SPY;QQQ' or a JSON file."""
+    """'max_notional=5000,max_position=20,symbols=SPY;QQQ,max_position@SPY=50'
+    or a JSON file ({"per_symbol": {"SPY": {"max_position": 50}}, ...})."""
     if not text:
         return None
     if pathlib.Path(text).is_file():
@@ -203,7 +205,11 @@ def parse_limits(text):
     out = {}
     for part in text.split(','):
         key, _, value = part.partition('=')
-        out[key.strip()] = value.strip().replace(';', ',')
+        key, at, sym = key.strip().partition('@')
+        if at:
+            out.setdefault('per_symbol', {}).setdefault(sym.strip(), {})[key] = value.strip()
+        else:
+            out[key] = value.strip().replace(';', ',')
     return out
 
 
@@ -233,7 +239,7 @@ def make_broker(venue, live, limits):
         acct = acct.get('account_number', '')
     print(f'{broker.core.venue} account {acct}' + (f', {about}' if about else ''))
     if live:
-        shown = {k: v for k, v in broker.limits.items() if v}
+        shown = {k: v for k, v in broker.limits.items() if v is not None}
         print(f'limits {shown}')
         if input('Start real-money trading? Type yes: ').strip() != 'yes':
             broker.close()
