@@ -29,8 +29,17 @@ live takes three parts, and this script has all of them:
         # the exchange's own 1-minute bars, orders to its sandbox
         # (CCXT_API_KEY, CCXT_SECRET; pip install "reamer-py[ccxt]")
 
-Exogenous data: --exogenous spy.exo.bin gives on_bar data.exogenous(ticker)
-from the backtest's sidecar; LiveData.set_exogenous() adds values live.
+Several tickers: give several files, or SYMBOLS as SPY,QQQ, with --strategy
+your_strategy.py (the quickstart trades one). They run on one clock as in a
+backtest (live_steps.py): on_bar runs once per step with every ticker whose
+bar closed, the others carried forward, and one relay holds every position.
+--interval 15 trades 15-minute bars. --symbol with --venue ibkr takes IB's
+own bars: python3 live/live_paper.py --symbol AUD.USD,NZD.USD --venue ibkr
+--interval 15 --strategy fx.py
+
+Exogenous data: --exogenous spy.exo.bin (or TICKER=PATH, once per ticker)
+gives on_bar data.exogenous(ticker) from the backtest's sidecar;
+LiveData.set_exogenous() adds values live.
 
 Real money: add --live and --limits max_notional=5000,max_position=20 (plus
 symbols=, max_qty=, max_open_orders= if wanted). The script asks you to type
@@ -51,6 +60,7 @@ import time
 import numpy as np
 import reamer_research as rr
 
+import live_steps as ls
 from live_exogenous import ExoStore
 from relay_receiver import Receiver, PaperBroker
 from relay_transport import default_address
@@ -86,6 +96,15 @@ class TickerWindow:
             self._a[f][:-1] = self._a[f][1:]
             self._a[f][-1] = bar[f]
         self.valid = True
+
+    def carry(self):
+        """A step this ticker had no bar in: its last bar again, with no
+        volume or notional, as a backtest forward-fills it."""
+        if self._a['ts'][-1]:
+            last = {f: self._a[f][-1] for f in self.FIELDS}
+            last['volume'] = last['notional'] = 0.0
+            self.push(last)
+        self.valid = False
 
     def __getattr__(self, name):
         try:
@@ -124,10 +143,20 @@ class LiveData:
         self._exo.set(ticker, t, value)
 
     def push(self, ticker, bar):
+        self.push_step([(ticker, bar)])
+
+    def push_step(self, step):
+        """One step's bars, [(ticker, bar), ...] that closed together (see
+        live_steps.py): those tickers are fresh, the others carried forward."""
+        fresh = {}
+        for ticker, bar in step:
+            fresh[ticker] = bar
         for t, w in self._w.items():
-            w.valid = t == ticker     # the others are carried forward
-        self._w[ticker].push(bar)
-        self.ts = int(bar['ts'])
+            if t in fresh:
+                w.push(fresh[t])
+            else:
+                w.carry()
+        self.ts = max(int(b['ts']) for b in fresh.values()) if fresh else self.ts
 
     def __getitem__(self, ticker):
         return self._w[ticker]
@@ -151,54 +180,18 @@ def replay(path):
 
 
 def alpaca(symbol, warmup):
-    """Alpaca's 1-minute bars, each once its minute has closed: crypto
-    (BTC/USD) with no key, stocks from the free IEX feed with one. The first
-    `warmup` closed bars fill the window without trading on them."""
+    """One ticker's Alpaca 1-minute bars as (bar, live): crypto (BTC/USD) with
+    no key, stocks from the free IEX feed with one. live_steps.py has several."""
     sys.path.insert(0, str(HERE.parent))
-    from fetchers.alpaca_bars import fetch_alpaca_crypto, fetch_alpaca_stocks
-    fetch = fetch_alpaca_crypto if '/' in symbol else fetch_alpaca_stocks
-
-    def closed_since(minutes):
-        now = time.time()
-        start = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - 60 * minutes))
-        end = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))
-        try:
-            bars = fetch([symbol], '1Min', start, end)[symbol]
-        except RuntimeError:          # no trades yet in that span
-            return []
-        return [b for b in bars if b['ts'] + 60 <= now]
-
-    history = closed_since(warmup * 4 if '/' in symbol else 4 * 24 * 60)[-warmup:]
-    for bar in history:
-        yield bar, False
-    last = int(history[-1]['ts']) if history else 0
-    while True:
-        time.sleep(60 - time.time() % 60 + 5)   # 5 s after each minute closes
-        for bar in closed_since(10):
-            if bar['ts'] > last:
-                last = int(bar['ts'])
-                yield bar, True
+    feed = ls.poll_steps(ls.alpaca_closed([symbol]), [symbol], warmup, 60,
+                         history_minutes=None if '/' in symbol else 4 * 1440)
+    return ((bar, live) for step, live in feed for _, bar in step)
 
 
 def ccxt_bars(ex, symbol, warmup):
     """The exchange's own closed 1-minute bars, as alpaca() gives them."""
-    def closed_since(minutes):
-        now = time.time()
-        rows = ex.fetch_ohlcv(symbol, '1m', int((now - 60 * minutes) * 1000))
-        return [{'ts': int(r[0] // 1000), 'open': r[1], 'high': r[2], 'low': r[3],
-                 'close': r[4], 'volume': r[5], 'notional': r[4] * r[5]}
-                for r in rows if r[0] / 1000 + 60 <= now]
-
-    history = closed_since(warmup * 2)[-warmup:]
-    for bar in history:
-        yield bar, False
-    last = history[-1]['ts'] if history else 0
-    while True:
-        time.sleep(60 - time.time() % 60 + 5)
-        for bar in closed_since(10):
-            if bar['ts'] > last:
-                last = bar['ts']
-                yield bar, True
+    feed = ls.poll_steps(ls.ccxt_closed(ex, [symbol]), [symbol], warmup, 60)
+    return ((bar, live) for step, live in feed for _, bar in step)
 
 
 def parse_limits(text):
@@ -248,28 +241,77 @@ def make_broker(venue, live, limits):
     return broker
 
 
+def load_strategy(path):
+    """A file's on_bar: a module-level function, else its one object or class
+    with on_bar (a class is made once)."""
+    import inspect
+    import runpy
+    module = runpy.run_path(str(path), run_name='__strategy__')
+    if callable(module.get('on_bar')):
+        return module['on_bar'], module.get('lookback')
+    found = [v for k, v in module.items() if not k.startswith('_') and hasattr(v, 'on_bar')
+             and not (inspect.isclass(v) and v.__module__ != '__strategy__')]
+    if len(found) != 1:
+        sys.exit(f'{path}: one on_bar function, or one class or object with on_bar')
+    obj = found[0]() if inspect.isclass(found[0]) else found[0]
+    return obj.on_bar, getattr(obj, 'lookback', None)
+
+
+def split(text):
+    return [s.strip() for s in (text or '').split(',') if s.strip()]
+
+
+def sidecars(values, tickers, ap):
+    """--exogenous PATH (one ticker) or TICKER=PATH, as many as wanted."""
+    out = {}
+    for v in values or []:
+        t, _, path = v.rpartition('=')
+        t = t or (tickers[0] if len(tickers) == 1 else '')
+        if t not in tickers:
+            ap.error(f'--exogenous {v}: name the ticker, TICKER=PATH, one of {", ".join(tickers)}')
+        if not pathlib.Path(path).is_file():
+            ap.error(f'no sidecar at {path}')
+        out[t] = path
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('csv', nargs='?', default=HERE.parent / 'sample_data' / 'SAMPLE_5min.csv')
-    ap.add_argument('--alpaca', metavar='SYMBOL', help="Alpaca's bars: BTC/USD, or SPY with a key")
-    ap.add_argument('--symbol', metavar='SYMBOL', help="with --venue ccxt:<id>, its own bars")
+    ap.add_argument('csv', nargs='*', help='bar files to replay, merged on one clock '
+                    '(default sample_data/SAMPLE_5min.csv)')
+    ap.add_argument('--alpaca', metavar='SYMBOLS', help="Alpaca's bars: BTC/USD, or SPY with a key; "
+                    'several as SPY,QQQ')
+    ap.add_argument('--symbol', metavar='SYMBOLS', help="with --venue ccxt:<id> or ibkr, the "
+                    "venue's own bars; several as BTC/USDT,ETH/USDT")
+    ap.add_argument('--interval', type=int, default=1, metavar='MIN', help='live bar minutes (1)')
+    ap.add_argument('--strategy', metavar='PATH', help='a strategy file in place of the quickstart '
+                    "(needed for several tickers)")
     ap.add_argument('--venue', metavar='VENUE', help='alpaca, ccxt:<exchange id> or ibkr')
     ap.add_argument('--alpaca-paper', action='store_true', help='the same as --venue alpaca')
     ap.add_argument('--live', action='store_true', help='real money, after a typed confirmation')
     ap.add_argument('--limits', metavar='K=V,...', help='max_notional=,max_position=,... or a '
                     'JSON file (also REAMER_LIVE_* variables)')
-    ap.add_argument('--exogenous', metavar='PATH', help='an .exo.bin sidecar for the ticker, '
-                    'read as data.exogenous(ticker) as in a backtest')
+    ap.add_argument('--exogenous', metavar='[TICKER=]PATH', action='append', help='an .exo.bin '
+                    'sidecar, read as data.exogenous(ticker) as in a backtest; once per ticker')
     args = ap.parse_args()
-    if args.exogenous and not pathlib.Path(args.exogenous).is_file():
-        ap.error(f'no sidecar at {args.exogenous}')
     venue = 'alpaca' if args.alpaca_paper else args.venue
-    if venue and not (args.alpaca or (args.symbol and venue.startswith('ccxt:'))):
-        ap.error('a venue trades live bars: --alpaca SYMBOL, or --symbol SYMBOL with ccxt')
+    if venue and not (args.alpaca or (args.symbol and venue.split(':')[0] in ('ccxt', 'ibkr'))):
+        ap.error('a venue trades live bars: --alpaca SYMBOLS, or --symbol SYMBOLS with ccxt or ibkr')
+    if args.symbol and not venue:
+        ap.error('--symbol takes its bars from the venue: add --venue ccxt:<id> or ibkr')
     if args.live and not venue:
         ap.error('--live needs --venue')
+    files = args.csv or [HERE.parent / 'sample_data' / 'SAMPLE_5min.csv']
+    tickers = split(args.alpaca or args.symbol) or (
+        ['SAMPLE'] if len(files) == 1 else [pathlib.Path(f).stem for f in files])
+    if len(set(tickers)) != len(tickers):
+        ap.error('each ticker once')
+    exo = sidecars(args.exogenous, tickers, ap)
+    strategy, lookback = load_strategy(args.strategy) if args.strategy else (on_bar, LOOKBACK)
+    lookback = int(lookback or LOOKBACK)
+    if len(tickers) > 1 and not args.strategy:
+        ap.error("the quickstart trades one ticker: give --strategy for several")
 
-    ticker = args.alpaca or args.symbol or 'SAMPLE'
     if venue:
         try:
             broker = make_broker(venue, args.live, parse_limits(args.limits))
@@ -279,39 +321,49 @@ def main():
         broker = PaperBroker()
     stop = broker if venue else contextlib.nullcontext()
     with stop, Receiver(default_address('reamer-live-paper'), broker) as receiver, \
-            rr.Relay(receiver.address, [ticker]) as relay:
-        data = LiveData([ticker], LOOKBACK, relay,
-                        exogenous={ticker: args.exogenous} if args.exogenous else None)
+            rr.Relay(receiver.address, tickers) as relay:
+        data = LiveData(tickers, lookback, relay, exogenous=exo or None)
+        every = 60 * args.interval
         if args.alpaca:
-            feed = alpaca(ticker, LOOKBACK)
+            sys.path.insert(0, str(HERE.parent))
+            stocks = any('/' not in t for t in tickers)
+            feed = ls.poll_steps(ls.alpaca_closed(tickers, every), tickers, lookback, every,
+                                 history_minutes=4 * 1440 if stocks else None)
+        elif args.symbol and venue == 'ibkr':
+            feed = ls.poll_steps(ls.ibkr_closed(broker, tickers, every), tickers, lookback, every,
+                                 history_minutes=4 * 1440)
         elif args.symbol:
-            feed = ccxt_bars(broker.ex, ticker, LOOKBACK)
+            feed = ls.poll_steps(ls.ccxt_closed(broker.ex, tickers, every), tickers, lookback, every)
         else:
-            feed = ((b, True) for b in replay(args.csv))
-        shown = None
+            feed = ls.replay_steps(dict(zip(tickers, files)))
+        shown = {}
         try:
-            for bar, live in feed:
-                broker.mark(ticker, bar)          # fill what rests from earlier bars
+            for step, live in feed:
+                for t, bar in step:
+                    broker.mark(t, bar)           # fill what rests from earlier bars
                 relay.poll(0)                     # and read those fills back
-                data.push(ticker, bar)
-                if args.exogenous and data.exogenous(ticker) != shown:
-                    shown = data.exogenous(ticker)   # what on_bar would read, as it changes
-                    print(time.strftime('%Y-%m-%d %H:%M', time.gmtime(data.ts)), 'exogenous',
-                          shown.decode('utf-8', 'replace') if shown is not None else '(none)')
+                data.push_step(step)
+                stamp = time.strftime('%Y-%m-%d %H:%M', time.gmtime(data.ts))
+                for t in exo:
+                    if data.exogenous(t) != shown.get(t):
+                        shown[t] = v = data.exogenous(t)   # what on_bar reads, as it changes
+                        print(stamp, t, 'exogenous',
+                              v.decode('utf-8', 'replace') if v is not None else '(none)')
                 if (args.alpaca or args.symbol) and live:
-                    print(time.strftime('%H:%M', time.gmtime(data.ts)), f'close {bar["close"]:g}')
-                orders = on_bar(data) if live else None
-                if orders is not None:
+                    print(stamp, ', '.join(f'{t} {b["close"]:g}' for t, b in step))
+                orders = strategy(data) if live else None
+                if orders is not None and not (isinstance(orders, (list, tuple)) and not orders):
                     ids = relay.send(orders)
                     broker.wait_for(relay.messages)  # resting before the next bar
-                    print(time.strftime('%Y-%m-%d %H:%M', time.gmtime(data.ts)),
-                          f'sent order {ids}, position {data.position():g}')
+                    held = ', '.join(f'{t} {data.position(t):g}' for t in tickers)
+                    print(stamp, f'sent order {ids}, position {held}')
         except KeyboardInterrupt:
             pass
         relay.poll(100)
-        state = relay.positions()[ticker]
-        print(f'{len(broker.fills)} fills, {relay.sent} orders sent, '
-              f'position {state["qty"]:g} at {state["avg_entry_price"]:g}')
+        print(f'{len(broker.fills)} fills, {relay.sent} orders sent')
+        for t in tickers:
+            state = relay.positions()[t]
+            print(f'{t} position {state["qty"]:g} at {state["avg_entry_price"]:g}')
 
 
 if __name__ == '__main__':

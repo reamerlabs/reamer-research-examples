@@ -99,13 +99,15 @@ class Receiver:
     status, filled_qty, price, reason='') writes an OrderUpdate to the relay
     that sent the order, or to the one that reconnected in its place (see
     relay_router.py). A broker with attach(report) gets the same report at
-    start, for orders it already had. Messages are handled on one thread per
+    start, for orders it already had. on_report, if given, sees each update
+    first (a reject's reason too). Messages are handled on one thread per
     connection, in the order sent; a broker call that raises is logged, and a
     new order it raised on is rejected.
     """
 
-    def __init__(self, socket_path, broker):
+    def __init__(self, socket_path, broker, on_report=None):
         self.broker = broker
+        self.on_report = on_report    # sees every update the strategy gets, rejects with reasons
         self.router = Router()
         self._server, self.address = listen(socket_path)
         self._closed = False
@@ -114,6 +116,11 @@ class Receiver:
         threading.Thread(target=self._accept, daemon=True).start()
 
     def report(self, intent_id, instrument, side, status, filled_qty, price, reason=''):
+        if self.on_report is not None:
+            try:
+                self.on_report(intent_id, instrument, side, status, filled_qty, price, reason)
+            except Exception as e:     # a watcher never stops the update
+                print(f'relay receiver: on_report raised {type(e).__name__}: {e}', flush=True)
         route(self.router, intent_id, encode_update(intent_id, instrument, side, status,
                                                     filled_qty, price, reason=reason))
 
@@ -264,8 +271,10 @@ class PaperBroker:
         """Fill what this bar reaches. bar holds open, high, low, close, ts."""
         with self._lock:
             keep, armed, gone, flat = [], [], set(), False
-            # Stops before take profits, so a bar reaching both stops out.
-            for item in sorted(self._resting, key=lambda i: i[0]['order_type'] != STOP):
+            # Market orders first, at the open: a close then takes its exits
+            # with it. Stops before take profits, so a bar reaching both stops out.
+            first = {MARKET: 0, STOP: 1}
+            for item in sorted(self._resting, key=lambda i: first.get(i[0]['order_type'], 2)):
                 o, report = item
                 if o['intent_id'] in gone or (flat and is_exit(o['intent_id'])
                                               and o['instrument'] == instrument):

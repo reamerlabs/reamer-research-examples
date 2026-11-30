@@ -148,7 +148,8 @@ paper trade from C++:
 | [`live/ibkr_broker.py`](python/live/ibkr_broker.py) | `IbkrBroker`, for Interactive Brokers through TWS or IB Gateway, paper or live, with native brackets and OCA exits (`pip install "reamer-py[ibkr]"`). |
 | [`live/live_core.py`](python/live/live_core.py) | What the three brokers share: reconnects with backoff, a fill reconcile, a lookup in place of a resend, an order ledger so a restart reports missed fills, position drift warnings and pre-trade limits. |
 | [`live/live_exogenous.py`](python/live/live_exogenous.py) | `data.exogenous(ticker)` live, as a backtest gives it: the latest sidecar value at or before the bar, from the backtest's `.exo.bin` and from values your feed adds as they arrive (`live_paper.py --exogenous`). |
-| [`live/live_paper.py`](python/live/live_paper.py) | The quickstart's `on_bar`, unchanged, run live: against `PaperBroker` on a CSV replayed bar by bar or Alpaca's free 1-minute crypto bars with no key, or with `--venue alpaca\|ccxt:<exchange>\|ibkr` against a broker, paper by default. |
+| [`live/live_steps.py`](python/live/live_steps.py) | Several tickers as the steps a backtest runs, on one clock: bar files replayed, or Alpaca, ccxt or IB bars polled, waiting one poll for a slow ticker. |
+| [`live/live_paper.py`](python/live/live_paper.py) | The quickstart's `on_bar`, unchanged, run live: against `PaperBroker` on a CSV replayed bar by bar or Alpaca's free 1-minute crypto bars with no key, or with `--venue alpaca\|ccxt:<exchange>\|ibkr` against a broker, paper by default. Several files or comma-separated symbols with `--strategy` trade a portfolio through one relay. |
 | [`cpp/live/live_paper.cpp`](cpp/live/live_paper.cpp) | The quickstart's rule in C++ through `rr::Relay`, against the same receiver, which it starts itself. It reports the same fills and position as `live_paper.py`. |
 
 ```bash
