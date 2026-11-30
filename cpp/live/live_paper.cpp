@@ -25,6 +25,10 @@
 //                                      #   python3 python/live/relay_receiver.py /tmp/r.sock
 //   live_paper.exe bars.csv --no-receiver tcp://127.0.0.1:47380 --bars tcp://127.0.0.1:47381
 //                                      # the same on Windows
+//   ./live_paper --exogenous spy.exo.bin
+//                                      # the backtest's sidecar: the value
+//                                      # at or before each bar, printed as it
+//                                      # changes (live_exogenous.hpp)
 //
 // The relay needs a Reamer Research licence: Evaluation Mode has no live
 // trading, so rr::Relay throws a licence error until one is activated.
@@ -44,6 +48,7 @@
 #include <vector>
 
 #include "../examples/sample_bars.hpp"
+#include "live_exogenous.hpp"
 #include "live_support.hpp"
 namespace rr = reamer_research;
 namespace fs = std::filesystem;
@@ -132,12 +137,15 @@ int main(int argc, char** argv) try {
   std::string bars_at = sock + ".bars";
 #endif
   bool own_receiver = true, bars_given = false;
+  std::string exo_path;
   for (int i = 1; i < argc; ++i) {
     if (std::strcmp(argv[i], "--no-receiver") == 0 && i + 1 < argc) {
       sock = argv[++i], own_receiver = false;
       if (!bars_given) bars_at = sock + ".bars";
     } else if (std::strcmp(argv[i], "--bars") == 0 && i + 1 < argc) {
       bars_at = argv[++i], bars_given = true;
+    } else if (std::strcmp(argv[i], "--exogenous") == 0 && i + 1 < argc) {
+      exo_path = argv[++i];
     }
   }
   if (!own_receiver && live_support::is_tcp(sock) && !bars_given)
@@ -146,6 +154,9 @@ int main(int argc, char** argv) try {
   if (own_receiver) receiver = start_receiver(sock, bars_at);
 
   const std::string ticker = "SAMPLE";
+  live_exogenous::ExoStore exogenous({ticker});
+  if (!exo_path.empty()) exogenous.load(ticker, exo_path);
+  std::optional<std::string> shown;
   long fills = 0;
   BarChannel bars(bars_at);
   rr::Relay relay(sock, {ticker});
@@ -154,6 +165,10 @@ int main(int argc, char** argv) try {
     fills = bars.mark(relay.messages_sent(), ticker, bar);  // fill what rests from earlier bars
     relay.poll(0);                                           // and read those fills back
     window.push(bar);
+    if (auto value = exogenous.at(ticker, bar.ts); value != shown) {  // what on_bar would read
+      shown = value;
+      std::cout << utc(bar.ts) << " exogenous " << value.value_or("(none)") << '\n';
+    }
     double position = relay.positions()[0].qty;
     if (auto order = atr_bands(window, position)) {
       auto ids = relay.send(*order);

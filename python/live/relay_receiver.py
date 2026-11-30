@@ -81,106 +81,12 @@ Wire format (Reamer Research 4.11.1 and later, ABI 8):
 import struct
 import sys
 import threading
+import traceback
 
+from relay_codec import (BUY, SELL, MARKET, LIMIT, STOP, NEW, PARTIAL, FILLED,  # noqa: F401
+                         CANCELLED, REJECTED, _MAX_PAYLOAD, decode, encode_update, is_exit)
+from relay_router import Router, add_conn, claim, drop_conn, route
 from relay_transport import accepted, listen, remove
-
-BUY, SELL = 0, 1
-MARKET, LIMIT, STOP = 0, 1, 2
-NEW, PARTIAL, FILLED, CANCELLED, REJECTED = 1, 2, 3, 4, 5
-
-_MAX_PAYLOAD = 1 << 20
-# After take_profit and stop_loss: stop_loss_limit, stop_loss_trailing_offset,
-# trailing_offset (3 f64), offset_type u8, limit_offset f64, trigger_type u8,
-# display_quantity, min_quantity (2 f64), exec_flags u32, contingency_type u8,
-# linked_intent_id, account, destination (3 str), payload_schema u32,
-# payload_len u32, payload bytes. The relay sends them as zero or empty, but
-# for contingency_type and linked_intent_id on an exit modify_position places.
-
-
-class _Reader:
-    def __init__(self, data):
-        self.data, self.pos = data, 0
-
-    def take(self, n):
-        if self.pos + n > len(self.data):
-            raise ValueError('truncated frame')
-        out = self.data[self.pos:self.pos + n]
-        self.pos += n
-        return out
-
-    def u8(self):
-        return self.take(1)[0]
-
-    def u32(self):
-        return struct.unpack('>I', self.take(4))[0]
-
-    def f64(self):
-        return struct.unpack('>d', self.take(8))[0]
-
-    def str(self):
-        return self.take(struct.unpack('>H', self.take(2))[0]).decode('utf-8')
-
-    def left(self):
-        return len(self.data) - self.pos
-
-
-def decode(payload):
-    """One relay payload -> a dict with 'type' 'new_order', 'cancel' or 'replace'."""
-    r = _Reader(payload)
-    kind = r.u8()
-    if kind == 1:
-        return {'type': 'cancel', 'strategy_id': r.str(), 'request_id': r.str(),
-                'target_order_id': r.str()}
-    if kind == 2:
-        o = {'type': 'replace', 'strategy_id': r.str(), 'request_id': r.str(),
-             'target_order_id': r.str(), 'quantity': r.f64(), 'limit_price': r.f64(),
-             'stop_price': r.f64(), 'take_profit': 0.0, 'stop_loss': 0.0}
-        if r.left():
-            if r.u8() != 1:
-                raise ValueError('unknown replace extension version')
-            o['take_profit'], o['stop_loss'] = r.f64(), r.f64()
-            r.f64()
-        if r.left():
-            raise ValueError('bytes left after the replace')
-        return o
-    if kind != 0:
-        raise ValueError(f'unknown message type {kind}')
-    o = {'type': 'new_order', 'strategy_id': r.str(), 'intent_id': r.str(),
-         'instrument': r.str(), 'side': r.u8(), 'order_type': r.u8(),
-         'quantity': r.f64(), 'limit_price': r.f64(), 'stop_price': r.f64(),
-         'is_close': r.u8() == 1, 'time_in_force': r.u8(), 'expire_time': r.str(),
-         'take_profit': 0.0, 'stop_loss': 0.0, 'linked_intent_id': ''}
-    if r.left():
-        if r.u8() != 1:
-            raise ValueError('unknown order extension version')
-        o['take_profit'], o['stop_loss'] = r.f64(), r.f64()
-        for _ in range(3):
-            r.f64()
-        r.u8(); r.f64(); r.u8(); r.f64(); r.f64(); r.u32()
-        if r.u8() == 1:
-            o['linked_intent_id'] = r.str()
-        else:
-            r.str()
-        r.str(); r.str()
-        r.u32()
-        r.take(r.u32())
-    if r.left():
-        raise ValueError('bytes left after the order')
-    return o
-
-
-def _s(text):
-    raw = text.encode('utf-8')
-    return struct.pack('>H', len(raw)) + raw
-
-
-def encode_update(intent_id, instrument, side, status, filled_qty, last_price,
-                  venue_order_id='', commission=0.0, reason='', timestamp=''):
-    """An OrderUpdate frame, ready to write to the relay's connection."""
-    payload = (bytes([1]) + _s(intent_id) + _s(instrument) + bytes([side, status])
-               + struct.pack('>dd', filled_qty, last_price) + _s(venue_order_id)
-               + struct.pack('>d', commission) + _s(reason) + _s(timestamp))
-    return bytes([1]) + struct.pack('>I', len(payload)) + payload
 
 
 class Receiver:
@@ -190,16 +96,38 @@ class Receiver:
 
     broker needs on_order(order, report), on_cancel(cancel, report) and
     on_replace(replace, report), where report(intent_id, instrument, side,
-    status, filled_qty, price) writes an OrderUpdate back to the connection
-    that sent the order. Messages are
-    handled on one background thread per connection, in the order sent.
+    status, filled_qty, price, reason='') writes an OrderUpdate to the relay
+    that sent the order, or to the one that reconnected in its place (see
+    relay_router.py). A broker with attach(report) gets the same report at
+    start, for orders it already had. Messages are handled on one thread per
+    connection, in the order sent; a broker call that raises is logged, and a
+    new order it raised on is rejected.
     """
 
     def __init__(self, socket_path, broker):
         self.broker = broker
+        self.router = Router()
         self._server, self.address = listen(socket_path)
         self._closed = False
+        if hasattr(broker, 'attach'):
+            broker.attach(self.report)
         threading.Thread(target=self._accept, daemon=True).start()
+
+    def report(self, intent_id, instrument, side, status, filled_qty, price, reason=''):
+        route(self.router, intent_id, encode_update(intent_id, instrument, side, status,
+                                                    filled_qty, price, reason=reason))
+
+    def _call(self, msg):
+        kind = msg['type']
+        fn = {'new_order': 'on_order', 'replace': 'on_replace'}.get(kind, 'on_cancel')
+        try:
+            getattr(self.broker, fn)(msg, self.report)
+        except Exception as e:
+            print(f'relay receiver: broker {fn} raised {type(e).__name__}: {e}', flush=True)
+            traceback.print_exc()
+            if kind == 'new_order':
+                self.report(msg['intent_id'], msg['instrument'], msg['side'], REJECTED, 0.0,
+                            0.0, f'broker error: {type(e).__name__}: {e}')
 
     def _accept(self):
         while not self._closed:
@@ -210,17 +138,6 @@ class Receiver:
             threading.Thread(target=self._serve, args=(accepted(conn),), daemon=True).start()
 
     def _serve(self, conn):
-        lock = threading.Lock()
-
-        def report(intent_id, instrument, side, status, filled_qty, price, reason=''):
-            frame = encode_update(intent_id, instrument, side, status, filled_qty, price,
-                                  reason=reason)
-            with lock:
-                try:
-                    conn.sendall(frame)
-                except OSError:
-                    pass   # the relay disconnected; its position is now stale
-
         def exact(n):
             buf = b''
             while len(buf) < n:
@@ -230,6 +147,7 @@ class Receiver:
                 buf += chunk
             return buf
 
+        add_conn(self.router, conn)
         with conn:
             try:
                 while True:
@@ -238,14 +156,12 @@ class Receiver:
                     if head[0] != 1 or length > _MAX_PAYLOAD:
                         return   # malformed: close, as Reamer Server does
                     msg = decode(exact(length))
-                    if msg['type'] == 'new_order':
-                        self.broker.on_order(msg, report)
-                    elif msg['type'] == 'replace':
-                        self.broker.on_replace(msg, report)
-                    else:
-                        self.broker.on_cancel(msg, report)
+                    claim(self.router, conn, msg.get('intent_id') or msg.get('target_order_id'))
+                    self._call(msg)
             except (ConnectionError, OSError, ValueError):
                 return
+            finally:
+                drop_conn(self.router, conn)
 
     def close(self):
         self._closed = True
@@ -257,11 +173,6 @@ class Receiver:
 
     def __exit__(self, *exc):
         self.close()
-
-
-def is_exit(intent_id):
-    """True for a take profit or stop loss: "<id>:tp" or "<id>:sl"."""
-    return intent_id.endswith((':tp', ':sl'))
 
 
 class PaperBroker:
