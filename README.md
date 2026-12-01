@@ -1,11 +1,25 @@
 # Reamer Research examples
 
-Example strategies, strategy templates, data ingestion scripts and
-market-data fetchers for
-[Reamer Research](https://reamerlabs.com/products/reamer-research), a
-backtesting engine for Python and C++ that also trades live. The code here
-is MIT licensed. The engine is commercial software, and it runs without a
-key in Evaluation Mode.
+Example strategies, strategy templates, data ingestion scripts, market-data
+fetchers and live broker adapters for
+[Reamer Research](https://reamerlabs.com/products/reamer-research).
+Reamer Research is a quant workstation built on a high-performance C++ core.
+Describe a strategy in plain English, and your AI agent writes it,
+backtests it and shows you every trade.
+
+```bash
+pip install reamer-research     # the app: your AI agent drives it
+reamer-research
+```
+
+![One request: the agent writes a moving-average strategy, backtests it and opens its trades](https://media.reamerlabs.com/research-5/hero.gif)
+
+This repository is for quants who code: it runs on the same C++ core as a
+Python library and a one-header C++ wrapper. The app's agent writes its
+strategies with the same strategy API: `on_bar` as a function, a class or
+an object. The code here is MIT licensed.
+Reamer Research is commercial software, and it runs without a key in
+Evaluation Mode.
 
 ## Speed
 
@@ -18,9 +32,10 @@ at 6,500 to 37,000. Versions are pinned and the raw results are public.
 
 ## Get the engine
 
-The engine is on PyPI as the Reamer Research Python library,
+The C++ core is on PyPI as the Reamer Research Python library,
 [reamer-py](https://pypi.org/project/reamer-py/), free and with
-no key. With Python 3.9 or later, on Linux x86_64, macOS on Apple silicon
+no key. The app, [reamer-research](https://pypi.org/project/reamer-research/),
+installs it too. With Python 3.9 or later, on Linux x86_64, macOS on Apple silicon
 or Windows x64 (`python` in place of `python3` there):
 
 ```bash
@@ -203,6 +218,7 @@ Strategy classes run with `rr.backtest(StrategyClass, 'bars.csv', open_viewer=Tr
 
 ## Documentation
 
+- [The Reamer Research app](https://reamerlabs.com/docs/research-app): the agents, the six tabs, data, live trading
 - [Python package](https://reamerlabs.com/docs/python-package)
 - [C++ wrapper](https://reamerlabs.com/docs/cpp-wrapper)
 - [Execution spec](https://reamerlabs.com/docs/execution-spec): fills, slippage, spread, commission and margin
@@ -217,7 +233,7 @@ Questions: support@reamerlabs.com.
 
 The code in this repository is under the MIT License (`LICENSE`).
 
-The engine (the reamer-research package and the kit) is not: it is under
+Reamer Research (the reamer-research and reamer-py packages and the kit) is not: it is under
 the Reamer Labs Software License Agreement (`LICENSE.txt` in the kit, and in
 the wheel's `.dist-info/licenses/`), whose Section 2B grants Evaluation Mode
 without payment or a key.
