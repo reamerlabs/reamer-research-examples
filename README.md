@@ -1,7 +1,7 @@
 # Reamer Research examples
 
-Example strategies, strategy templates, data ingestion scripts, market-data
-fetchers and live broker adapters for
+Example strategies, strategy templates, data ingestion scripts and
+market-data fetchers for
 [Reamer Research](https://reamerlabs.com/products/reamer-research).
 Reamer Research is a quant workstation built on a high-performance C++ core.
 Describe a strategy in plain English, and your AI agent writes it,
@@ -149,55 +149,18 @@ and removes every limit. The same code runs unchanged.
 
 ## Going live
 
-Reamer Research trades live without Reamer Server. Your loop feeds each
-closed bar to your strategy, `rr.Relay` sends the orders it returns over a
-Unix socket, and a receiver you run places them with your broker and sends
-the fills back. `python/live/` has all of it, and `cpp/live/` runs the same
-paper trade from C++:
-
-| Path | What it is |
-|---|---|
-| [`live/relay_receiver.py`](python/live/relay_receiver.py) | A complete receiver: the relay's wire format, a socket server, and `PaperBroker`, which fills orders against your bars. Swap `PaperBroker` for your broker's API to trade for real. |
-| [`live/alpaca_broker.py`](python/live/alpaca_broker.py) | `AlpacaBroker`, for your Alpaca account, paper or live: stock entries go as bracket orders, so Alpaca holds the take profit and stop loss, and fills come from Alpaca's websocket with a REST reconcile. Crypto exits are watched on each bar. Standard library only. |
-| [`live/ccxt_broker.py`](python/live/ccxt_broker.py) | `CcxtBroker`, for crypto exchanges through ccxt, sandbox or live, spot or perpetual swaps (`pip install "reamer-py[ccxt]"`). |
-| [`live/ibkr_broker.py`](python/live/ibkr_broker.py) | `IbkrBroker`, for Interactive Brokers through TWS or IB Gateway, paper or live, with native brackets and OCA exits (`pip install "reamer-py[ibkr]"`). |
-| [`live/live_core.py`](python/live/live_core.py) | What the three brokers share: reconnects with backoff, a fill reconcile, a lookup in place of a resend, an order ledger so a restart reports missed fills, position drift warnings and pre-trade limits. |
-| [`live/live_exogenous.py`](python/live/live_exogenous.py) | `data.exogenous(ticker)` live, as a backtest gives it: the latest sidecar value at or before the bar, from the backtest's `.exo.bin` and from values your feed adds as they arrive (`live_paper.py --exogenous`). |
-| [`live/live_steps.py`](python/live/live_steps.py) | Several tickers as the steps a backtest runs, on one clock: bar files replayed, or Alpaca, ccxt or IB bars polled, waiting one poll for a slow ticker. |
-| [`live/live_paper.py`](python/live/live_paper.py) | The quickstart's `on_bar`, unchanged, run live: against `PaperBroker` on a CSV replayed bar by bar or Alpaca's free 1-minute crypto bars with no key, or with `--venue alpaca\|ccxt:<exchange>\|ibkr` against a broker, paper by default. Several files or comma-separated symbols with `--strategy` trade a portfolio through one relay. |
-| [`cpp/live/live_paper.cpp`](cpp/live/live_paper.cpp) | The quickstart's rule in C++ through `rr::Relay`, against the same receiver, which it starts itself. It reports the same fills and position as `live_paper.py`. |
-
-```bash
-python3 live/live_paper.py                   # replay sample_data/SAMPLE_5min.csv
-python3 live/live_paper.py --alpaca BTC/USD  # live 1-minute bars, Ctrl-C to stop
-
-export ALPACA_API_KEY_ID=... ALPACA_API_SECRET_KEY=...   # your paper account's keys
-python3 live/live_paper.py --alpaca SPY --venue alpaca  # orders to Alpaca paper
-python3 live/live_paper.py --alpaca AAPL --venue ibkr   # orders to TWS paper
-```
-
-Real money takes `--live` with `--limits max_notional=...,max_position=...`:
-the script asks you to type the account id and `yes` before it starts.
-A symbol can have its own limits, which replace the account-wide ones for it:
-`--limits max_position=10,max_position@BTC/USD=0.5`. A limit of 0 blocks new
-entries; closes always go through.
-
-From C++, with the kit unpacked at `$KIT`, from the repository root:
-
-```bash
-c++ -std=c++20 -O2 cpp/live/live_paper.cpp -I$KIT/include -L$KIT/lib -lreamer_research \
-  -Wl,-rpath,$KIT/lib -o live_paper
-./live_paper                                 # replay python/sample_data/SAMPLE_5min.csv
-```
-
-On Windows, build it with CMake and `find_package(ReamerResearch)`, copying
-`${ReamerResearch_DLL}` beside the program; the kit's `cpp/README.md` has
-the lines. The receiver listens on a loopback TCP port there.
-
-The relay needs a licence; Evaluation Mode has no live trading. Linux, macOS
-and Windows. The steps, the wire format and what the
-relay sends are in
+Reamer Research trades live: your strategy's orders go
+through `rr.Relay` to a receiver that places them with Alpaca, a crypto
+exchange through ccxt, or Interactive Brokers, and sends the fills back. The
+live loop, the receiver and the broker adapters ship in the
+[Reamer Research kit](https://reamerlabs.com/download) and in
+`pip install reamer-py`, under the Reamer Research licence, and run with a
+[Reamer Research licence](https://reamerlabs.com/pricing). Linux, macOS and
+Windows. The steps, the wire format and what the relay sends are in
 [Live trading with Reamer Research](https://reamerlabs.com/docs/research-live).
+
+Live trading is still in testing. Use with caution. Any losses from faulty
+functionality are the user's responsibility.
 
 ## Strategies and templates
 
