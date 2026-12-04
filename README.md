@@ -150,8 +150,8 @@ and removes every limit. The same code runs unchanged.
 ## Going live
 
 Reamer Research trades live: your strategy's orders go
-through `rr.Relay` to a receiver that places them with Alpaca, a crypto
-exchange through ccxt, or Interactive Brokers, and sends the fills back. The
+through `rr.Relay` to a receiver that places them with Alpaca or a crypto
+exchange through ccxt, and sends the fills back. The
 live loop, the receiver and the broker adapters ship in the
 [Reamer Research kit](https://reamerlabs.com/download) and in
 `pip install reamer-py`, under the Reamer Research licence, and run with a
