@@ -150,8 +150,8 @@ and removes every limit. The same code runs unchanged.
 ## Going live
 
 Reamer Research trades live: your strategy's orders go
-through `rr.Relay` to a receiver that places them with Alpaca or a crypto
-exchange through ccxt, and sends the fills back. The
+through `rr.Relay` to a receiver that places them with Alpaca, a crypto
+exchange through ccxt or a MetaTrader 5 broker on Windows, and sends the fills back. The
 live loop, the receiver and the broker adapters ship in the
 [Reamer Research kit](https://reamerlabs.com/download) and in
 `pip install reamer-py`, under the Reamer Research licence, and run with a
@@ -168,12 +168,12 @@ functionality are the user's responsibility.
 |---|---|
 | `python/examples/quickstart.py` | The smallest complete run, opened in the visual trade diagnostics tool. |
 | `python/examples/quickstart_run.py` | A costed run with `templates/engine_config.json`, which also measures entry cost against the bar. |
-| `python/examples/fetch_and_run.py` | A command-line downloader for Alpaca or Databento that runs a moving-average cross on the bars. |
+| `python/examples/fetch_and_run.py` | A command-line downloader for Alpaca, Databento or a MetaTrader 5 terminal (Windows) that runs a moving-average cross on the bars. |
 | `python/examples/*_strategy.py`, `atr_*_bracket.py` | Single-ticker strategies: market, limit and stop entries, brackets, GTD and IOC expiry, risk sizing, console logging. |
 | `python/examples/execution_test_suite.py`, `position_stress_test.py` | Strategies that exercise every order kind, time in force, bracket, partial close and reversal, to check fills against the [execution spec](https://reamerlabs.com/docs/execution-spec). |
 | `python/examples/multi_asset_*.py` | Multi-ticker strategies. They need a licence. |
 | `python/templates/` | Starting points to copy: buy and hold, mean reversion, ATR limit and stop brackets, and two multi-ticker templates (`multi_asset.py`, `replay_verify.py`) that need a licence. `engine_config.json` holds illustrative costs. |
-| `python/fetchers/` | Alpaca and Databento bar fetchers that return arrays `rr.backtest` takes directly. |
+| `python/fetchers/` | Alpaca, Databento and MetaTrader 5 (Windows) bar fetchers that return arrays `rr.backtest` takes directly. |
 | `python/sample_data/` | Synthetic bars; see its README. |
 | `cpp/examples/` | The same ideas in C++ with the one-header wrapper, in all three strategy forms (a lambda, a function, an object with `on_bar`), plus `data_csv.cpp` and `data_bin.cpp` for getting bars in. Each runs on the sample bars in Evaluation Mode, built against the header and library in the kit: `c++ -std=c++20 -O2 cpp/examples/quickstart.cpp -I$KIT/include -L$KIT/lib -lreamer_research -Wl,-rpath,$KIT/lib -o quickstart && ./quickstart`. |
 

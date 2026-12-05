@@ -20,6 +20,12 @@ Run from the python/ directory, with the package installed
     python3 examples/fetch_and_run.py databento ES.c.0 --dataset GLBX.MDP3 \\
         --stype continuous --timeframe ohlcv-1h --start 2024-01-02 --end 2024-02-01
 
+    # MetaTrader 5 (Windows): pip install "reamer-py[mt5]", the terminal
+    # running and logged in to a broker account. Forex, metals, energies and
+    # indices under the broker's own symbol names.
+    python3 examples/fetch_and_run.py mt5 EURUSD XAUUSD \
+        --timeframe H1 --start 2024-01-02 --end 2024-02-01
+
 --csv-dir DIR also saves each ticker as a CSV that rr.write_bin (or the kit's
 bin/reamer-csv-build) turns into a .bin file, so later runs read local files instead of downloading again.
 
@@ -52,6 +58,9 @@ def fetch(args):
         from fetchers.alpaca_bars import fetch_alpaca_stocks
         return fetch_alpaca_stocks(args.symbols, args.timeframe or '1Day', args.start, args.end,
                                    feed=args.feed)
+    if args.vendor == 'mt5':
+        from fetchers.mt5_bars import fetch_mt5
+        return fetch_mt5(args.symbols, args.timeframe or 'H1', args.start, args.end, tz=args.tz)
     from fetchers.databento_bars import fetch_databento
     if not args.dataset:
         sys.exit('databento needs --dataset, e.g. GLBX.MDP3 or XNAS.ITCH')
@@ -99,18 +108,21 @@ def make_strategy(tickers, capital):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    p.add_argument('vendor', choices=['alpaca-crypto', 'alpaca-stocks', 'databento'])
+    p.add_argument('vendor', choices=['alpaca-crypto', 'alpaca-stocks', 'databento', 'mt5'])
     p.add_argument('symbols', nargs='+')
     p.add_argument('--start', required=True)
     p.add_argument('--end', required=True)
     p.add_argument('--timeframe', help="Alpaca: '1Min', '1Hour', '1Day'...; "
-                                       "Databento: 'ohlcv-1s', 'ohlcv-1m', 'ohlcv-1h', 'ohlcv-1d'")
+                                       "Databento: 'ohlcv-1s', 'ohlcv-1m', 'ohlcv-1h', 'ohlcv-1d'; "
+                                       "MetaTrader 5: 'M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'")
     p.add_argument('--feed', default='iex', help="alpaca-stocks: 'iex' (free) or 'sip' (paid)")
     p.add_argument('--dataset', help='databento dataset, e.g. GLBX.MDP3')
     p.add_argument('--stype', default='raw_symbol',
                    help="databento symbology: 'raw_symbol', 'continuous', 'parent'")
     p.add_argument('--max-cost', type=float, default=1.0,
                    help='databento: refuse a request priced above this many USD')
+    p.add_argument('--tz', default='auto', help="mt5: the broker server's clock: 'auto', "
+                                               "'ny-close', 'utc' or hours such as 2")
     p.add_argument('--csv-dir', help='also save each ticker as CSV for bin/reamer-csv-build')
     args = p.parse_args()
 
