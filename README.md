@@ -3,19 +3,20 @@
 Example strategies, strategy templates, data ingestion scripts and
 market-data fetchers for
 [Reamer Research](https://reamerlabs.com/products/reamer-research).
-Reamer Research is an AI-driven research, backtesting, and live trading workstation built on a high-performance C++ core.
-Describe a strategy in plain English, and your AI agent writes it,
-backtests it and shows you every trade.
+Reamer Research is an AI-driven research, backtesting, and live trading
+workstation built on a high-performance C++ core. Describe a strategy in
+plain English, and your AI agent writes it, backtests it and shows you
+every trade.
 
 ```bash
-pip install reamer-research     # the app: your AI agent drives it
+uv tool install reamer-research     # the app: your AI agent drives it
 reamer-research
 ```
 
 ![One request: the agent writes a moving-average strategy, backtests it and opens its trades](https://media.reamerlabs.com/research-5/hero.gif)
 
 This repository is for quants who code: it runs on the same C++ core as a
-Python library and a one-header C++ wrapper. The app's agent writes its
+Python package and a one-header C++ wrapper. The app's agent writes its
 strategies with the same strategy API: `on_bar` as a function, a class or
 an object. The code here is MIT licensed.
 Reamer Research is commercial software, and it runs without a key in
@@ -30,9 +31,9 @@ Python path and 1.39 million through the C++ path. Backtrader,
 NautilusTrader and QuantConnect LEAN ran the same strategy on the same data
 at 6,500 to 37,000. Versions are pinned and the raw results are public.
 
-## Get the engine
+## Get the core
 
-The C++ core is on PyPI as the Reamer Research Python library,
+The C++ core is on PyPI as the Python package
 [reamer-py](https://pypi.org/project/reamer-py/), free and with
 no key. The app, [reamer-research](https://pypi.org/project/reamer-research/),
 installs it too. With Python 3.9 or later, on Linux x86_64, macOS on Apple silicon
@@ -159,8 +160,9 @@ live loop, the receiver and the broker adapters ship in the
 Windows. The steps, the wire format and what the relay sends are in
 [Live trading with Reamer Research](https://reamerlabs.com/docs/research-live).
 
-Live trading is still in testing. Use with caution. Any losses from faulty
-functionality are the user's responsibility.
+Live trading places real orders with real money. Use it with caution and
+read [Risk](https://reamerlabs.com/risk) first; any losses are the user's
+responsibility.
 
 ## Strategies and templates
 
