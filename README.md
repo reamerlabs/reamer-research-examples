@@ -137,10 +137,9 @@ Without a licence, each backtest is limited to:
 | Limit | Value |
 |---|---|
 | Tickers per run | 1 |
-| Bar time per run | 30 days (last bar timestamp minus first) |
-| Bars per run | 50,000 |
+| Bars per run | 1,000 |
 
-The first limit reached applies. A run past a limit stops with an error that
+A run past a limit stops with an error that
 names the limit; nothing is silently cut. Monte Carlo and the visual trade
 diagnostics tool work within the limits. Live and paper trading through
 `rr.Relay` need a licence.
@@ -180,6 +179,14 @@ responsibility.
 | `cpp/examples/` | The same ideas in C++ with the one-header wrapper, in all three strategy forms (a lambda, a function, an object with `on_bar`), plus `data_csv.cpp` and `data_bin.cpp` for getting bars in. Each runs on the sample bars in Evaluation Mode, built against the header and library in the kit: `c++ -std=c++20 -O2 cpp/examples/quickstart.cpp -I$KIT/include -L$KIT/lib -lreamer_research -Wl,-rpath,$KIT/lib -o quickstart && ./quickstart`. |
 
 Strategy classes run with `rr.backtest(StrategyClass, 'bars.csv', open_viewer=True)`, or as an object with `rr.backtest(StrategyClass(), 'bars.csv')`.
+
+## Coming from TradingView or another charting platform
+
+- [Pine Script alternatives](https://reamerlabs.com/faq/pine-script-alternative): Python, MQL5, NinjaScript and plain English compared
+- [TradingView alternatives for strategy backtesting](https://reamerlabs.com/blog/tradingview-alternatives)
+- [How do I port a Pine Script strategy to Python?](https://reamerlabs.com/faq/port-pine-script-strategy-to-python)
+- [Is TradingView backtesting accurate? How to test a strategy properly](https://reamerlabs.com/faq/test-tradingview-strategy-properly)
+- [When a stop and a target fall in the same bar](https://reamerlabs.com/faq/stop-and-target-in-same-bar)
 
 ## Documentation
 
