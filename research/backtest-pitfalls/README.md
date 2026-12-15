@@ -47,13 +47,16 @@ statistics come from the engine's own fills, marked at each day's close.
 
 Two notes on the data and the engine:
 
-- Yahoo's adjusted bars now and then put an open or close a rounding error
-  outside the bar's high-low range. The engine refuses such a bar, so
-  `survivors.py` widens the range to include them (266 of 1.17 million bars
-  in the published run, counted in `bars_widened`).
-- `on_bar` takes at most 64 orders a call, so `survivors.py` sends each
-  quarter's rebalance of 465 tickers 64 orders a bar, over the quarter's
-  first 8 bars.
+- The engine refuses a bar whose open or close lies outside its high-low
+  range by more than float noise. One of the 1.17 million adjusted bars in
+  the published run does (HUBB on 2021-05-05, its open 21 cents below the
+  low), so `survivors.py` widens that bar's range and counts it in
+  `bars_widened`.
+- `survivors.py` sends each quarter's rebalance of 465 tickers 64 orders a
+  bar, over the quarter's first 8 bars. The published run used Reamer
+  Research 4.21.1, where `on_bar` took at most 64 orders a call. From 4.21.2
+  a call takes up to 32,768; the script keeps its pacing so it reproduces
+  the published figures.
 
 These are studies of testing methods. They are not trading
 recommendations, and nothing here is financial advice.

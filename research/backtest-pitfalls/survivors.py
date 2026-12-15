@@ -2,9 +2,11 @@
 years, against RSP (Invesco S&P 500 Equal Weight ETF, which held each year's actual members) and SPY.
 Run fetch_sp500.py first. Only members with bars from the window's first day are included.
 Rebalanced to equal weight at the start of each quarter (RSP's index rebalances quarterly):
-on_bar takes at most 64 orders a call, so the orders go out 64 a bar over the quarter's first 8 bars,
-each sized from the first bar's closes. Costs and fills: common.COSTS. Writes results/survivors.json. Needs a licence: the
-run has hundreds of tickers."""
+the orders go out 64 a bar over the quarter's first 8 bars, each sized from the first bar's closes.
+The published run used Reamer Research 4.21.1, where on_bar took at most 64 orders a call; 4.21.2
+takes 32,768, and the pacing is kept so the script reproduces the published figures.
+Costs and fills: common.COSTS. Writes results/survivors.json. Needs a licence: the run has
+hundreds of tickers."""
 import json
 from pathlib import Path
 import numpy as np, pandas as pd, reamer_research as rr
@@ -15,15 +17,19 @@ members = json.loads((SRC / 'members.json').read_text())
 
 FIXED = {}
 def bars(t):
-    """Yahoo's adjusted bars now and then put an open or close a rounding error outside the
-    high-low range, and the engine refuses such a bar: widen the range to include them."""
+    """The engine refuses a bar whose open or close is outside its high-low range by more than
+    float noise (1e-9 of the price). Yahoo's adjusted bars have one such bar in this window:
+    widen the range of any to include the open and close, and count them."""
     d = pd.read_csv(SRC / f'{t}.csv', index_col=0, parse_dates=True)
     d.index = d.index.tz_localize('UTC') if d.index.tz is None else d.index
-    hi, lo = d[['open', 'high', 'close']].max(axis=1), d[['open', 'low', 'close']].min(axis=1)
-    n = int(((hi > d.high) | (lo < d.low)).sum())
-    if n:
-        FIXED[t] = n
-    return d.assign(high=hi, low=lo)
+    eps = 1e-9 * np.maximum(np.maximum(d.high.abs(), d.low.abs()), 1.0)
+    oc_hi, oc_lo = d[['open', 'close']].max(axis=1), d[['open', 'close']].min(axis=1)
+    bad = (oc_hi > d.high + eps) | (oc_lo < d.low - eps)
+    if bad.any():
+        FIXED[t] = int(bad.sum())
+        d.loc[bad, 'high'] = np.maximum(d.high, oc_hi)[bad]
+        d.loc[bad, 'low'] = np.minimum(d.low, oc_lo)[bad]
+    return d
 
 spy = bars('SPY'); first, days = spy.index[0], len(spy)
 book = {}
