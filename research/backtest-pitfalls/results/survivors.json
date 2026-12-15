@@ -5,12 +5,15 @@
   "2016-12-14",
   "2026-12-14"
  ],
- "survivors_total_pct": 346.8,
- "survivors_cagr_pct": 16.2,
- "rsp_total_pct": 185.0,
- "rsp_cagr_pct": 11.08,
- "spy_total_pct": 261.5,
- "spy_cagr_pct": 13.76,
+ "rejected_orders": 0,
+ "bars_widened": 266,
+ "bars_total": 1168545,
+ "survivors": {
+  "cagr": 15.8,
+  "sharpe": 0.9,
+  "maxdd": 37.4,
+  "total": 331.5
+ },
  "missing": [
   "ABNB",
   "APP",
@@ -48,5 +51,17 @@
   "VLTO",
   "VRT",
   "VYLR"
- ]
+ ],
+ "RSP": {
+  "cagr": 11.04,
+  "sharpe": 0.66,
+  "maxdd": 38.9,
+  "total": 184.0
+ },
+ "SPY": {
+  "cagr": 13.71,
+  "sharpe": 0.8,
+  "maxdd": 33.7,
+  "total": 260.0
+ }
 }

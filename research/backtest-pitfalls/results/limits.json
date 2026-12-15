@@ -1,77 +1,79 @@
 {
+ "bars": 1366,
+ "span": [
+  "2026-11-17 14:30:00+00:00",
+  "2026-12-11 20:55:00+00:00"
+ ],
+ "market": {
+  "signals": 12,
+  "fills": 12,
+  "expired": 0,
+  "pnl_per_share": 24.59
+ },
  "grid": [
   {
    "offset": 0.05,
    "good_bars": 1,
-   "touch_fills": 12,
-   "touch_pnl": 24.79,
-   "through_fills": 12,
-   "through_pnl": 24.79
+   "signals": 13,
+   "fills": 12,
+   "expired": 1,
+   "pnl_per_share": 24.95
   },
   {
    "offset": 0.05,
    "good_bars": 3,
-   "touch_fills": 12,
-   "touch_pnl": 24.99,
-   "through_fills": 12,
-   "through_pnl": 24.99
+   "signals": 12,
+   "fills": 12,
+   "expired": 0,
+   "pnl_per_share": 25.16
   },
   {
    "offset": 0.1,
    "good_bars": 1,
-   "touch_fills": 12,
-   "touch_pnl": 25.34,
-   "through_fills": 12,
-   "through_pnl": 25.34
+   "signals": 13,
+   "fills": 12,
+   "expired": 1,
+   "pnl_per_share": 25.39
   },
   {
    "offset": 0.1,
    "good_bars": 3,
-   "touch_fills": 12,
-   "touch_pnl": 25.54,
-   "through_fills": 12,
-   "through_pnl": 25.54
+   "signals": 12,
+   "fills": 12,
+   "expired": 0,
+   "pnl_per_share": 25.57
   },
   {
    "offset": 0.25,
    "good_bars": 1,
-   "touch_fills": 12,
-   "touch_pnl": 26.13,
-   "through_fills": 12,
-   "through_pnl": 26.13
+   "signals": 14,
+   "fills": 12,
+   "expired": 2,
+   "pnl_per_share": 26.41
   },
   {
    "offset": 0.25,
    "good_bars": 3,
-   "touch_fills": 12,
-   "touch_pnl": 26.13,
-   "through_fills": 12,
-   "through_pnl": 26.13
+   "signals": 13,
+   "fills": 10,
+   "expired": 3,
+   "pnl_per_share": 21.89
   },
   {
    "offset": 0.5,
    "good_bars": 1,
-   "touch_fills": 10,
-   "touch_pnl": 28.53,
-   "through_fills": 10,
-   "through_pnl": 28.53
+   "signals": 17,
+   "fills": 10,
+   "expired": 7,
+   "pnl_per_share": 28.72
   },
   {
    "offset": 0.5,
    "good_bars": 3,
-   "touch_fills": 11,
-   "touch_pnl": 33.02,
-   "through_fills": 11,
-   "through_pnl": 33.02
+   "signals": 15,
+   "fills": 10,
+   "expired": 5,
+   "pnl_per_share": 28.72
   }
- ],
- "market": {
-  "fills": 12,
-  "pnl_per_share": 24.6
- },
- "bars": 1366,
- "span": [
-  "2026-11-17 09:30:00-05:00",
-  "2026-12-11 15:55:00-05:00"
  ]
 }
