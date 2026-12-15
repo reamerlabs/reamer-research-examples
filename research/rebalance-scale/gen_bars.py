@@ -5,6 +5,7 @@ the number of tickers, bars, orders and fills, not on what the prices are.
 
     python gen_bars.py universe   # 3,000 tickers x 5,040 daily bars (20 years), 968 MB
     python gen_bars.py book       # 4,096 tickers x 2,100 daily bars, 551 MB
+    python gen_bars.py names      # 32,768 tickers x 2,100 daily bars, 4.4 GB
 
 File layout: int64 tickers, int64 bars, then tickers x bars records in the engine's bar layout
 (ReamerOhlcvBar, 64 bytes), ticker by ticker. Ticker i is named T00000 + i."""
@@ -13,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import reamer_research as rr
 
-SIZES = {'universe': (3000, 5040), 'book': (4096, 2100)}
+SIZES = {'universe': (3000, 5040), 'book': (4096, 2100), 'names': (32768, 2100)}
 
 
 def write(case):

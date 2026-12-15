@@ -192,12 +192,13 @@ and limit orders, and position sizing. They run on free Yahoo Finance data.
 
 [`research/rebalance-scale/`](research/rebalance-scale) times large portfolio
 rebalances in Python and C++ on a 2017 laptop: 3,000 stocks over 20 years of
-daily bars rebalanced monthly, and 100 rebalances of 32,768 orders each.
+daily bars rebalanced monthly, and 100 rebalances of 32,768 orders each,
+across 4,096 and across 32,768 tickers.
 
 ## Coming from TradingView or another charting platform
 
 - [Pine Script alternatives](https://reamerlabs.com/faq/pine-script-alternative): Python, MQL5, NinjaScript and plain English compared
-- [TradingView alternatives for strategy backtesting](https://reamerlabs.com/blog/tradingview-alternatives)
+- [TradingView alternatives for strategy backtesting](https://reamerlabs.com/vs/tradingview)
 - [How do I port a Pine Script strategy to Python?](https://reamerlabs.com/faq/port-pine-script-strategy-to-python)
 - [Is TradingView backtesting accurate? How to test a strategy properly](https://reamerlabs.com/faq/test-tradingview-strategy-properly)
 - [When a stop and a target fall in the same bar](https://reamerlabs.com/faq/stop-and-target-in-same-bar)

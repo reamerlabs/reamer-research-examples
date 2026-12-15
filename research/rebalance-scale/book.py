@@ -5,9 +5,14 @@ Over 2,100 bars that is 100 rebalances. book.cpp is the same strategy in C++.
 
     python gen_bars.py book && python book.py
 
+The `names` case runs the same strategy on 32,768 tickers, so each rebalance is one order per
+ticker and the book is 32,768 names:
+
+    python gen_bars.py names && python book.py names
+
 Times the backtest call alone (not reading the bars) and the strategy's own share of it, and
-appends the run to results/book.json. Needs a licence: the run has 4,096 tickers."""
-import time
+appends the run to results/<case>.json. Needs a licence: the run has thousands of tickers."""
+import sys, time
 import reamer_research as rr
 from common import machine, peak_rss_mb, save, summary_counts
 from gen_bars import read
@@ -43,14 +48,15 @@ class FullBook:
 
 
 if __name__ == '__main__':
+    case = sys.argv[1] if len(sys.argv) > 1 else 'book'
     m = machine()
-    bars = read('book')
+    bars = read(case)
     s = FullBook(list(bars))
     t0 = time.perf_counter()
     r = rr.backtest(s, bars, initial_capital=1e12, spread=0.01)
     run_s = time.perf_counter() - t0
     n_bars = sum(len(b) for b in bars.values())
-    save('book', 'python', dict(
+    save(case, 'python', dict(
         release=rr.__version__, tickers=len(bars), bars=n_bars, run_s=round(run_s, 1),
         strategy_s=round(s.t_strategy, 1), bars_per_s=round(n_bars / run_s),
         max_orders_in_one_bar=s.max_orders, max_actions_in_one_bar=s.max_actions,

@@ -4,12 +4,13 @@
 //   c++ -std=c++20 -O2 book.cpp -I$KIT/include -L$KIT/lib -lreamer_research
 //       -Wl,-rpath,$KIT/lib -o book && ./book
 //
-// Needs data/book.bars (python gen_bars.py book) and a licence.
+// Needs data/book.bars (python gen_bars.py book) and a licence. `./book names` runs the same
+// strategy on data/names.bars: 32,768 tickers, one order per ticker per rebalance.
 #include "bars_file.hpp"
 
-int main() try {
+int main(int argc, char** argv) try {
   constexpr size_t kEvery = 21, kOrders = 32768;
-  BarsFile b = read_bars("book");
+  BarsFile b = read_bars(argc > 1 ? argv[1] : "book");
   const size_t per = kOrders / b.tickers;
   size_t k = 0, max_orders = 0, max_actions = 0;
   double strategy_s = 0;
