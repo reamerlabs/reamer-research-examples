@@ -180,6 +180,14 @@ responsibility.
 
 Strategy classes run with `rr.backtest(StrategyClass, 'bars.csv', open_viewer=True)`, or as an object with `rr.backtest(StrategyClass(), 'bars.csv')`.
 
+## Backtest pitfalls, measured
+
+[`research/backtest-pitfalls/`](research/backtest-pitfalls) holds the
+plain-pandas scripts behind the measurements on nine FAQ pages: look-ahead
+bias, survivorship bias, in-sample and out-of-sample splits, walk-forward
+testing, Monte Carlo, how much data, adjusted prices, market and limit
+orders, and position sizing. They run on free Yahoo Finance data.
+
 ## Coming from TradingView or another charting platform
 
 - [Pine Script alternatives](https://reamerlabs.com/faq/pine-script-alternative): Python, MQL5, NinjaScript and plain English compared

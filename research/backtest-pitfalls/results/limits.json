@@ -1,0 +1,77 @@
+{
+ "grid": [
+  {
+   "offset": 0.05,
+   "good_bars": 1,
+   "touch_fills": 12,
+   "touch_pnl": 24.79,
+   "through_fills": 12,
+   "through_pnl": 24.79
+  },
+  {
+   "offset": 0.05,
+   "good_bars": 3,
+   "touch_fills": 12,
+   "touch_pnl": 24.99,
+   "through_fills": 12,
+   "through_pnl": 24.99
+  },
+  {
+   "offset": 0.1,
+   "good_bars": 1,
+   "touch_fills": 12,
+   "touch_pnl": 25.34,
+   "through_fills": 12,
+   "through_pnl": 25.34
+  },
+  {
+   "offset": 0.1,
+   "good_bars": 3,
+   "touch_fills": 12,
+   "touch_pnl": 25.54,
+   "through_fills": 12,
+   "through_pnl": 25.54
+  },
+  {
+   "offset": 0.25,
+   "good_bars": 1,
+   "touch_fills": 12,
+   "touch_pnl": 26.13,
+   "through_fills": 12,
+   "through_pnl": 26.13
+  },
+  {
+   "offset": 0.25,
+   "good_bars": 3,
+   "touch_fills": 12,
+   "touch_pnl": 26.13,
+   "through_fills": 12,
+   "through_pnl": 26.13
+  },
+  {
+   "offset": 0.5,
+   "good_bars": 1,
+   "touch_fills": 10,
+   "touch_pnl": 28.53,
+   "through_fills": 10,
+   "through_pnl": 28.53
+  },
+  {
+   "offset": 0.5,
+   "good_bars": 3,
+   "touch_fills": 11,
+   "touch_pnl": 33.02,
+   "through_fills": 11,
+   "through_pnl": 33.02
+  }
+ ],
+ "market": {
+  "fills": 12,
+  "pnl_per_share": 24.6
+ },
+ "bars": 1366,
+ "span": [
+  "2026-11-17 09:30:00-05:00",
+  "2026-12-11 15:55:00-05:00"
+ ]
+}
