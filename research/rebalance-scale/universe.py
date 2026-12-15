@@ -1,0 +1,52 @@
+"""A 3,000-stock universe over 20 years of daily bars, rebalanced every 21 bars (monthly) to
+equal money in every name: each rebalance sends one market order per name whose share count
+has drifted from its target, all in one bar. universe.cpp is the same strategy in C++.
+
+    python gen_bars.py universe && python universe.py
+
+Times the backtest call alone (not reading the bars) and the strategy's own share of it, and
+appends the run to results/universe.json. Needs a licence: the run has 3,000 tickers."""
+import time
+import reamer_research as rr
+from common import machine, peak_rss_mb, save, summary_counts
+from gen_bars import read
+
+EVERY, PER_NAME = 21, 100_000.0     # bars between rebalances; dollars per name
+
+
+class EqualWeight:
+    lookback = 1
+
+    def __init__(self, names):
+        self.names, self.k, self.t_strategy, self.max_orders = names, 0, 0.0, 0
+
+    def on_bar(self, data):
+        self.k += 1
+        if (self.k - 1) % EVERY:
+            return None
+        t0 = time.perf_counter()
+        out = []
+        for name in self.names:
+            delta = int(PER_NAME / data[name].close[-1]) - data.position(name)
+            if delta > 0:
+                out.append(rr.buy_market(delta, ticker=name))
+            elif delta < 0:
+                out.append(rr.sell_market(-delta, ticker=name))
+        self.max_orders = max(self.max_orders, len(out))
+        self.t_strategy += time.perf_counter() - t0
+        return out
+
+
+if __name__ == '__main__':
+    m = machine()
+    bars = read('universe')
+    s = EqualWeight(list(bars))
+    t0 = time.perf_counter()
+    r = rr.backtest(s, bars, initial_capital=1e9, commission_per_unit=0.005, spread=0.01)
+    run_s = time.perf_counter() - t0
+    n_bars = sum(len(b) for b in bars.values())
+    save('universe', 'python', dict(
+        release=rr.__version__, tickers=len(bars), bars=n_bars, run_s=round(run_s, 1),
+        strategy_s=round(s.t_strategy, 1), bars_per_s=round(n_bars / run_s),
+        max_orders_in_one_bar=s.max_orders, peak_rss_mb=peak_rss_mb(),
+        **summary_counts(r.summary), machine=m))

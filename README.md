@@ -188,6 +188,12 @@ look-ahead bias, survivorship bias, in-sample and out-of-sample splits,
 walk-forward testing, Monte Carlo, how much data, adjusted prices, market
 and limit orders, and position sizing. They run on free Yahoo Finance data.
 
+## Rebalancing at scale, measured
+
+[`research/rebalance-scale/`](research/rebalance-scale) times large portfolio
+rebalances in Python and C++ on a 2017 laptop: 3,000 stocks over 20 years of
+daily bars rebalanced monthly, and 100 rebalances of 32,768 orders each.
+
 ## Coming from TradingView or another charting platform
 
 - [Pine Script alternatives](https://reamerlabs.com/faq/pine-script-alternative): Python, MQL5, NinjaScript and plain English compared
