@@ -13,7 +13,7 @@ uv tool install reamer-research     # the app: your AI agent drives it
 reamer-research
 ```
 
-![One request: the agent writes a moving-average strategy, backtests it and opens its trades](https://media.reamerlabs.com/research-5/hero.gif)
+![One request: the agent writes a moving-average strategy, backtests it and opens its trades](https://media.reamerlabs.com/research-5/hero.gif?v=20261216)
 
 This repository is for quants who code: it runs on the same C++ core as a
 Python package and a one-header C++ wrapper. The app's agent writes its
