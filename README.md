@@ -113,6 +113,7 @@ each fits inside Evaluation Mode.
 | [`data_parquet.py`](python/examples/data_parquet.py) | Parquet, pandas | `pd.read_parquet` and pass the DataFrame. A DatetimeIndex or a time column, timezone-aware or UTC. Anything pandas reads works the same way. |
 | [`data_alpaca.py`](python/examples/data_alpaca.py) | Alpaca | Crypto with no key, US stocks with free paper keys; trade counts and VWAP notional filled from Alpaca. |
 | [`data_databento.py`](python/examples/data_databento.py) | Databento | A DBN file you already have, or a download priced first and refused above $1.00. |
+| [`order_flow_bars.py`](python/examples/order_flow_bars.py) | Trades | `rr.ActivityBars` builds volume bars from synthetic trades, `rr.write_flow` stores the buying and selling inside each, and the rule reads it with `data.flow()`. Tick, dollar and imbalance bars work the same way. Needs reamer-py 4.23.0. |
 
 The CSV, `.bin` and Parquet scripts load the same sample bars and print the
 same result, bar for bar.
