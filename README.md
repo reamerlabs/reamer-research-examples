@@ -114,6 +114,7 @@ each fits inside Evaluation Mode.
 | [`data_alpaca.py`](python/examples/data_alpaca.py) | Alpaca | Crypto with no key, US stocks with free paper keys; trade counts and VWAP notional filled from Alpaca. |
 | [`data_databento.py`](python/examples/data_databento.py) | Databento | A DBN file you already have, or a download priced first and refused above $1.00. |
 | [`order_flow_bars.py`](python/examples/order_flow_bars.py) | Trades | `rr.ActivityBars` builds volume bars from synthetic trades, `rr.write_flow` stores the buying and selling inside each, and the rule reads it with `data.flow()`. Tick, dollar and imbalance bars work the same way. Needs reamer-py 4.23.0. |
+| [`custom_bar_rule.py`](python/examples/custom_bar_rule.py) | Trades | `rr.ActivityBars(rule=...)` builds bars by a rule of your own: here an imbalance bar whose threshold adapts. Needs reamer-py 4.24.0. |
 
 The CSV, `.bin` and Parquet scripts load the same sample bars and print the
 same result, bar for bar.
@@ -175,7 +176,7 @@ responsibility.
 | `python/examples/execution_test_suite.py`, `position_stress_test.py` | Strategies that exercise every order kind, time in force, bracket, partial close and reversal, to check fills against the [execution spec](https://reamerlabs.com/docs/execution-spec). |
 | `python/examples/multi_asset_*.py` | Multi-ticker strategies. They need a licence. |
 | `python/templates/` | Starting points to copy: buy and hold, mean reversion, ATR limit and stop brackets, and two multi-ticker templates (`multi_asset.py`, `replay_verify.py`) that need a licence. `engine_config.json` holds illustrative costs. |
-| `python/fetchers/` | Alpaca, Databento and MetaTrader 5 (Windows) bar fetchers that return arrays `rr.backtest` takes directly. |
+| `python/fetchers/` | Alpaca, Databento and MetaTrader 5 (Windows) bar fetchers that return arrays `rr.backtest` takes directly, and trade fetchers for Alpaca (stocks and crypto) and crypto exchanges through ccxt that feed `rr.ActivityBars`. |
 | `python/sample_data/` | Synthetic bars; see its README. |
 | `cpp/examples/` | The same ideas in C++ with the one-header wrapper, in all three strategy forms (a lambda, a function, an object with `on_bar`), plus `data_csv.cpp` and `data_bin.cpp` for getting bars in. Each runs on the sample bars in Evaluation Mode, built against the header and library in the kit: `c++ -std=c++20 -O2 cpp/examples/quickstart.cpp -I$KIT/include -L$KIT/lib -lreamer_research -Wl,-rpath,$KIT/lib -o quickstart && ./quickstart`. |
 
@@ -195,6 +196,15 @@ and limit orders, and position sizing. They run on free Yahoo Finance data.
 rebalances in Python and C++ on a 2017 laptop: 3,000 stocks over 20 years of
 daily bars rebalanced monthly, and 100 rebalances of 32,768 orders each,
 across 4,096 and across 32,768 tickers.
+
+## The capacity curve
+
+[`research/capacity-curve/`](research/capacity-curve) times one rebalance
+bar at every power of two from 8 to 262,144 orders, one per ticker:
+262,144 orders and 262,144 order actions in one bar is Reamer Research's
+limit, and the number of tickers has none. Its bars are generated in
+memory for each run, so it needs no data file. It stops before any point
+estimated to use more than 75% of the memory available.
 
 ## Coming from TradingView or another charting platform
 

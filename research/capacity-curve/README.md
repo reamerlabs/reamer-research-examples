@@ -1,0 +1,68 @@
+# The capacity curve
+
+How long one bar takes with 8 to 262,144 orders in it: one point at every
+power of two. 262,144 orders and 262,144 order actions in one bar is the
+most Reamer Research takes, about five times the 49,000 or so companies
+listed on the world's stock exchanges; the number of tickers has no limit.
+Here each order goes to its own ticker, so `on_bar` rebalances that many
+tickers in one bar.
+
+```bash
+python curve.py               # every point, then results/curve.json and curve.png
+python curve.py --to 12       # stop at 4,096 tickers
+python curve.py --plot-only   # redraw curve.png from the last run
+```
+
+In the Reamer Research app, the **Benchmark Reamer Research** button in a
+new chat has your agent download this script into `benchmarks/` and run it
+in the Analysis tab, asking you first.
+
+Every point past the first runs more than Evaluation Mode (one ticker, at
+most 1,000 bars), so the curve needs a
+[Reamer Research licence](https://reamerlabs.com/pricing). Without one, the
+script stops at the first point and says so.
+
+## What each point runs
+
+- **Bars generated in memory.** Each point is its own backtest in a fresh
+  process. Its bars are made for that run, a seeded random walk of 49 daily
+  bars per ticker, and never written to disk, so the largest point needs no
+  multi-gigabyte data file. Run time depends on the number of tickers, bars,
+  orders and fills, not on what the prices are.
+- **A rebalance every 4th bar.** `on_bar` sends one `modify_order` per
+  ticker, which reprices the previous rebalance's resting limit order so it
+  fills on the next bar, and one new resting limit order per ticker: N orders
+  and N actions in one bar, 12 rebalances per point.
+
+## What it measures
+
+- **Rebalance bar**: the wall time of one rebalance bar, the median over the
+  run. It is `on_bar` building the orders and actions in Python, plus the
+  engine's share: the time until the next `on_bar` call, beyond what a bar
+  without orders takes. That share covers the Python package handing the
+  orders to the engine, the engine taking them, and the fills on the next
+  bar.
+- **Engine time per ticker**: that engine share divided by the tickers, so
+  one new order, one `modify_order` and one fill.
+- **Run time** and **peak memory** of the whole point, bars included.
+
+Timings under a millisecond, at the smallest points, move with whatever
+else the computer is doing.
+
+## Memory
+
+Before each point, the script estimates its peak memory from the two
+largest points already run. If a point would use more than 75% of the
+memory available at that moment, it stops before it with a warning. Close
+other programs and run it again, or pass `--allow-high-memory` to run the
+point anyway (`--from K` skips the points already run).
+
+The order and action buffers are allocated once per run and never grown;
+the system fills in their pages only as a strategy writes to them, so a
+small run does not pay for 262,144 slots.
+
+## Results
+
+The published curve, with the release and the machine it ran on, will be
+in `results/` and on [reamerlabs.com](https://reamerlabs.com). Each run you
+make adds itself to `results/curve.json` with your machine's record.
