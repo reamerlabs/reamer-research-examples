@@ -4,7 +4,7 @@ Example strategies, strategy templates, data ingestion scripts and
 market-data fetchers for
 [Reamer Research](https://reamerlabs.com/products/reamer-research).
 Reamer Research is an AI-driven research, backtesting, and live trading
-workstation built on a high-performance C++ core. Describe a strategy in
+workstation built to trade a quarter of a million assets at once. Describe a strategy in
 plain English, and your AI agent writes it, backtests it and shows you
 every trade.
 
@@ -15,7 +15,7 @@ reamer-research
 
 ![One request: the agent writes a moving-average strategy, backtests it and opens its trades](https://media.reamerlabs.com/research-5/hero.gif?v=20261216)
 
-This repository is for quants who code: it runs on the same C++ core as a
+This repository is for traders who write their own code: it runs on the same C++ core as a
 Python package and a one-header C++ wrapper. The app's agent writes its
 strategies with the same strategy API: `on_bar` as a function, a class or
 an object. The code here is MIT licensed.
@@ -23,6 +23,14 @@ Reamer Research is commercial software, and it runs without a key in
 Evaluation Mode.
 
 ## Speed
+
+Built to trade a quarter of a million assets at once: one bar takes up to
+262,144 orders, and the number of tickers has no limit. On a 2017 laptop,
+Reamer Research 5.14.0 (engine 4.26.0) backtested 50,000 stocks over 20
+years of daily bars, mean-variance rebalanced every month, in 4.7 minutes,
+and ran one bar of 262,144 orders in 4.84 s
+([how it was measured](https://reamerlabs.com/trade-the-world),
+[scripts and results](https://github.com/reamerlabs/reamer-research-examples/tree/main/research/capacity-curve)).
 
 In [What a Backtest Costs](https://reamerlabs.com/papers/what-a-backtest-costs.pdf),
 on one AMD EPYC 9575F with Reamer Research 4.6.0, 500,000 bars of the
@@ -199,7 +207,9 @@ across 4,096 and across 32,768 tickers.
 
 ## The capacity curve
 
-[`research/capacity-curve/`](research/capacity-curve) times one rebalance
+[`research/capacity-curve/`](research/capacity-curve) holds
+`mvo_rebalance.py`, the 50,000-stock, 20-year mean-variance run, and
+`curve.py`, which times one rebalance
 bar at every power of two from 8 to 262,144 orders, one per ticker:
 262,144 orders and 262,144 order actions in one bar is Reamer Research's
 limit, and the number of tickers has none. Its bars are generated in
