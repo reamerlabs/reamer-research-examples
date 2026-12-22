@@ -61,6 +61,27 @@ The order and action buffers are allocated once per run and never grown;
 the system fills in their pages only as a strategy writes to them, so a
 small run does not pay for 262,144 slots.
 
+## A whole portfolio: `mvo_rebalance.py`
+
+One backtest of a mean-variance portfolio over a universe larger than
+memory: 262,144 synthetic stocks by default, two years of daily history,
+then ten years traded with a monthly rebalance of every holding. Each
+rebalance fits a 10-factor risk model, solves for the optimal weights over
+all the assets at once and trades the book to them. The strategy reads and
+trades the book as numpy arrays (`data.last('close')`, `data.positions()`,
+`rr.market_orders()`), with no Python loop over assets. The bars go in one
+time-major file, so the run reads it front to back.
+
+```bash
+python mvo_rebalance.py --dir /a/disk/with/55GB/free
+python mvo_rebalance.py --tickers 50000 --rebalances 240 --dir /a/disk   # 50,000 stocks, 20 years
+python mvo_rebalance.py --tickers 4096 --rebalances 12 --dir /tmp/small  # a quick try
+```
+
+It needs reamer-py 4.26.0 or later and a
+[Reamer Research licence](https://reamerlabs.com/pricing). Each run adds
+its numbers, with the release and machine, to `results/mvo.json`.
+
 ## Results
 
 The published curve, with the release and the machine it ran on, will be
