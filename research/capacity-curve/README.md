@@ -84,6 +84,16 @@ its numbers, with the release and machine, to `results/mvo.json`.
 
 ## Results
 
-The published curve, with the release and the machine it ran on, will be
-in `results/` and on [reamerlabs.com](https://reamerlabs.com). Each run you
-make adds itself to `results/curve.json` with your machine's record.
+Recorded on a 2017 laptop (Intel Core i5-8250U, 15.5 GB of memory), with
+Reamer Research installed from PyPI. `results/curve.json` and
+`results/mvo.json` hold every recorded run with its release and machine;
+`curve.png` is the latest curve. Write-up:
+[reamerlabs.com/trade-the-world](https://reamerlabs.com/trade-the-world.html).
+
+| Run (release 4.26.0) | Result |
+|---|---|
+| `mvo_rebalance.py --tickers 50000 --rebalances 240 --layout wide` | 50,000 stocks, 20 traded years, 11,999,706 orders: 283.9 s for the whole run, 0.172 s per rebalance |
+| `curve.py`, 262,144 orders in one bar | 4.84 s for that bar; engine 7–9 µs per ticker from 512 tickers up |
+
+Each run you make adds itself to `results/curve.json` (or
+`results/mvo.json`) with your machine's record.
