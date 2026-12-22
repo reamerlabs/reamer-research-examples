@@ -28,7 +28,10 @@ Built to trade a quarter of a million assets at once: one bar takes up to
 262,144 orders, and the number of tickers has no limit. On a 2017 laptop,
 Reamer Research 5.14.0 (engine 4.26.0) backtested 50,000 stocks over 20
 years of daily bars, mean-variance rebalanced every month, in 4.7 minutes,
-and ran one bar of 262,144 orders in 4.84 s
+and ran one bar of 262,144 orders in 4.84 s. Pushed to the limit, the same
+laptop ran 262,144 stocks over 20 years, about 262,000 orders every month,
+in 30.6 minutes on Reamer Research 5.14.0 (engine 4.26.1): 93 GB of bars,
+63 million orders, every one filled
 ([how it was measured](https://reamerlabs.com/trade-the-world),
 [scripts and results](https://github.com/reamerlabs/reamer-research-examples/tree/main/research/capacity-curve)).
 

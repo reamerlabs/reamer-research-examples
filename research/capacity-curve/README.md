@@ -75,6 +75,7 @@ time-major file, so the run reads it front to back.
 ```bash
 python mvo_rebalance.py --dir /a/disk/with/55GB/free
 python mvo_rebalance.py --tickers 50000 --rebalances 240 --dir /a/disk   # 50,000 stocks, 20 years
+python mvo_rebalance.py --rebalances 240 --dir /a/disk/with/100GB/free     # 262,144 stocks, 20 years
 python mvo_rebalance.py --tickers 4096 --rebalances 12 --dir /tmp/small  # a quick try
 ```
 
@@ -90,10 +91,11 @@ Reamer Research installed from PyPI. `results/curve.json` and
 `curve.png` is the latest curve. Write-up:
 [reamerlabs.com/trade-the-world](https://reamerlabs.com/trade-the-world.html).
 
-| Run (release 4.26.0) | Result |
+| Run | Result |
 |---|---|
-| `mvo_rebalance.py --tickers 50000 --rebalances 240 --layout wide` | 50,000 stocks, 20 traded years, 11,999,706 orders: 283.9 s for the whole run, 0.172 s per rebalance |
-| `curve.py`, 262,144 orders in one bar | 4.84 s for that bar; engine 7–9 µs per ticker from 512 tickers up |
+| `mvo_rebalance.py --tickers 50000 --rebalances 240 --layout wide` | 4.26.0: 50,000 stocks, 20 traded years, 11,999,706 orders: 283.9 s for the whole run, 0.172 s per rebalance |
+| `mvo_rebalance.py --tickers 262144 --rebalances 240 --layout wide` | 4.26.1: 262,144 stocks, 20 traded years, 93 GB of bars, 63,168,500 orders, all filled: 1,837.7 s (30.6 min) for the whole run, 1.12 s per rebalance of about 262,100 orders |
+| `curve.py`, 262,144 orders in one bar | 4.26.0: 4.84 s for that bar; engine 7–9 µs per ticker from 512 tickers up |
 
 Each run you make adds itself to `results/curve.json` (or
 `results/mvo.json`) with your machine's record.
