@@ -7,7 +7,7 @@ Run from the python/ directory, with the package installed
     python3 examples/quickstart_run.py
 
 This is the shortest complete path from a CSV file to a result. It uses only
-sample_data/SAMPLE_5min.csv (synthetic bars that fit inside Evaluation Mode),
+sample_data/SAMPLE_5min.csv (936 synthetic bars),
 the reamer_research package, and templates/engine_config.json.
 
 templates/engine_config.json models commission, slippage and spread with

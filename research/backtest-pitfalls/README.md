@@ -16,8 +16,9 @@ python3 fetch_sp500.py        # today's S&P 500 members and their bars into data
 python3 survivors.py          # results/survivors.json
 ```
 
-The full runs go past Evaluation Mode (one ticker, at most 1,000 bars), so
-they need a [Reamer Research licence](https://reamerlabs.com/pricing).
+The full runs go past Evaluation Mode (one ticker, at most 500 bars), so
+they need the 14-day trial or a
+[Reamer Research licence](https://reamerlabs.com/pricing).
 Without one, the engine stops each run with `rr.EvaluationLimit`, which
 names the limit.
 

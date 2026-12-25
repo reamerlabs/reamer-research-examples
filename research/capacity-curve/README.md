@@ -18,7 +18,7 @@ new chat has your agent download this script into `benchmarks/` and run it
 in the Analysis tab, asking you first.
 
 Every point past the first runs more than Evaluation Mode (one ticker, at
-most 1,000 bars), so the curve needs a
+most 500 bars), so the curve needs the 14-day trial or a
 [Reamer Research licence](https://reamerlabs.com/pricing). Without one, the
 script stops at the first point and says so.
 

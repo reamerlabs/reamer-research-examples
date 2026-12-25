@@ -21,8 +21,8 @@ All three print the same summary. A function suits a rule that keeps no
 state; a class or object keeps settings and state across bars on self, and
 an object can be read after the run.
 
-With no file it runs on sample_data/SAMPLE_5min.csv, synthetic bars that fit
-inside Evaluation Mode, so it runs before a licence is activated.
+With no file it runs on sample_data/SAMPLE_5min.csv, 936 synthetic
+bars, on the 14-day trial or a licence.
 """
 import sys, pathlib
 import numpy as np

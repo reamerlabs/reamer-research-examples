@@ -16,8 +16,8 @@ KIT=/path/to/research-kit-4.21.3-linux_x86_64 python3 run.py --repeat 3
 header and library. Then it runs each case in Python and in C++, each run in a
 fresh process, alternating between the two languages. Each script also runs on
 its own (`python3 universe.py`, `./universe`). These runs go past Evaluation
-Mode (one ticker, at most 1,000 bars), so they need a
-[Reamer Research licence](https://reamerlabs.com/pricing).
+Mode (one ticker, at most 500 bars), so they need the 14-day
+trial or a [Reamer Research licence](https://reamerlabs.com/pricing).
 
 ## The three cases
 

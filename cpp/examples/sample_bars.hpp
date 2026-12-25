@@ -1,8 +1,7 @@
 // Where the examples find their bars: the path given on the command line,
 // else the sample bars the Python examples use, python/sample_data/
-// SAMPLE_5min.csv (1,638 five-minute bars over 28 days, inside Evaluation
-// Mode), looked for from the kit or repository root and from the
-// directories below it that the examples are built and run in.
+// SAMPLE_5min.csv (936 five-minute bars over 12 sessions), looked for from the kit or
+// repository root and from the directories below it that the examples are built and run in.
 #pragma once
 #include <filesystem>
 #include <initializer_list>

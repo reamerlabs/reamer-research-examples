@@ -236,7 +236,7 @@ def main(argv=None):
     try:
         r = rr.backtest(s, data, initial_capital=capital, spread=0.01)
     except rr.EvaluationLimit as e:
-        print(f'Evaluation Mode runs one ticker and at most 1,000 bars; this needs a Reamer Research '
+        print(f'Evaluation Mode runs one ticker and at most 500 bars; this needs the 14-day trial or a Reamer Research '
               f'licence ($20 a month: https://reamerlabs.com/pricing). {e}', file=sys.stderr)
         return 2
     run_s = time.perf_counter() - t0

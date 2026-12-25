@@ -12,7 +12,7 @@ from Alpaca's n and vwap, so the engine simulates every bar at its real
 number of trades.
 
 The fetcher returns {ticker: bars}, which is exactly what rr.backtest takes.
-Four weeks of one ticker fits inside Evaluation Mode.
+Four weeks of hourly bars run on the 14-day trial or a licence.
 
 Alpaca's account and terms are your own; the engine makes no network calls.
 """

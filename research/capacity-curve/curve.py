@@ -17,8 +17,8 @@ Before each point the script estimates its peak memory from the points already r
 would use more than 75% of the memory available now, it stops there with a warning; pass
 --allow-high-memory to run it anyway. Close other programs first for the largest points.
 
-Every point but the first needs more than Evaluation Mode (one ticker, at most 1,000 bars), so
-the curve needs a Reamer Research licence: https://reamerlabs.com/pricing
+Every point but the first needs more than Evaluation Mode (one ticker, at most 500 bars), so
+the curve needs the 14-day trial (start it in the app) or a licence: https://reamerlabs.com/pricing
 
 Measured per point:
 - rebalance_bar_s: wall time of one rebalance bar, median over the run: on_bar building the
@@ -311,9 +311,9 @@ def main(argv=None):
             break
         r = json.loads(line)
         if 'evaluation_limit' in r:
-            stopped = ('Evaluation Mode runs one ticker and at most 1,000 bars, and this curve '
-                       'puts up to 262,144 orders on as many tickers in one bar, so it needs a Reamer Research '
-                       'licence ($20 a month: https://reamerlabs.com/pricing, or Get Licence in '
+            stopped = ('Evaluation Mode runs one ticker and at most 500 bars, and this curve '
+                       'puts up to 262,144 orders on as many tickers in one bar, so it needs the '
+                       '14-day trial (start it in the app) or a Reamer Research licence ($20 a month: https://reamerlabs.com/pricing, or Get Licence in '
                        f'the app). The engine said: {r["evaluation_limit"]}')
             break
         if 'order_limit' in r:

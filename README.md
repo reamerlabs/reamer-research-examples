@@ -8,10 +8,8 @@ workstation built to trade a quarter of a million assets at once. Describe a str
 plain English, and your AI agent writes it, backtests it and shows you
 every trade.
 
-```bash
-uv tool install reamer-research     # the app: your AI agent drives it
-reamer-research
-```
+**[Install free](https://reamerlabs.com/download)**: one pasted line for
+your system installs the app and opens it.
 
 ![One request: the agent writes a moving-average strategy, backtests it and opens its trades](https://media.reamerlabs.com/research-5/hero.gif?v=20261216)
 
@@ -19,8 +17,8 @@ This repository is for traders who write their own code: it runs on the same C++
 Python package and a one-header C++ wrapper. The app's agent writes its
 strategies with the same strategy API: `on_bar` as a function, a class or
 an object. The code here is MIT licensed.
-Reamer Research is commercial software, and it runs without a key in
-Evaluation Mode.
+Reamer Research is commercial software with a free 14-day trial, started
+in the app: every example here runs on it at full size.
 
 ## Speed
 
@@ -114,8 +112,7 @@ strategy is a lambda, a function or an object with `on_bar(rr::Data&)`.
 
 ## Getting data in
 
-One short script per source. Each one runs a strategy on what it loads, and
-each fits inside Evaluation Mode.
+One short script per source. Each one runs a strategy on what it loads.
 
 | Script | Source | What it shows |
 |---|---|---|
@@ -143,22 +140,27 @@ rr.backtest(on_bar, {'AAPL': numpy_bars})         # numpy array
 rr.backtest(on_bar, fetch_alpaca_crypto(['BTC/USD'], '1Hour', '2025-01-01', '2025-01-29'))
 ```
 
-## Evaluation Mode
+## The trial and the licence
 
-Without a licence, each backtest is limited to:
+The free 14-day trial lifts every backtest limit on your computer, for the
+app, this package and the C++ library: any number of tickers and bars, no
+card. Start it in the app ([install it here](https://reamerlabs.com/download))
+with your email and the code we send.
+
+A [Reamer Research licence](https://reamerlabs.com/pricing) is $20 a month,
+keeps every limit off and adds live trading. The same code runs unchanged.
+
+Without either, Evaluation Mode limits each backtest to:
 
 | Limit | Value |
 |---|---|
 | Tickers per run | 1 |
-| Bars per run | 1,000 |
+| Bars per run | 500 |
 
 A run past a limit stops with an error that
 names the limit; nothing is silently cut. Monte Carlo and the visual trade
 diagnostics tool work within the limits. Live and paper trading through
 `rr.Relay` need a licence.
-
-A [Reamer Research licence](https://reamerlabs.com/pricing) is $20 a month
-and removes every limit. The same code runs unchanged.
 
 ## Going live
 
@@ -189,7 +191,7 @@ responsibility.
 | `python/templates/` | Starting points to copy: buy and hold, mean reversion, ATR limit and stop brackets, and two multi-ticker templates (`multi_asset.py`, `replay_verify.py`) that need a licence. `engine_config.json` holds illustrative costs. |
 | `python/fetchers/` | Alpaca, Databento and MetaTrader 5 (Windows) bar fetchers that return arrays `rr.backtest` takes directly, and trade fetchers for Alpaca (stocks and crypto) and crypto exchanges through ccxt that feed `rr.ActivityBars`. |
 | `python/sample_data/` | Synthetic bars; see its README. |
-| `cpp/examples/` | The same ideas in C++ with the one-header wrapper, in all three strategy forms (a lambda, a function, an object with `on_bar`), plus `data_csv.cpp` and `data_bin.cpp` for getting bars in. Each runs on the sample bars in Evaluation Mode, built against the header and library in the kit: `c++ -std=c++20 -O2 cpp/examples/quickstart.cpp -I$KIT/include -L$KIT/lib -lreamer_research -Wl,-rpath,$KIT/lib -o quickstart && ./quickstart`. |
+| `cpp/examples/` | The same ideas in C++ with the one-header wrapper, in all three strategy forms (a lambda, a function, an object with `on_bar`), plus `data_csv.cpp` and `data_bin.cpp` for getting bars in. Each runs on the sample bars, built against the header and library in the kit: `c++ -std=c++20 -O2 cpp/examples/quickstart.cpp -I$KIT/include -L$KIT/lib -lreamer_research -Wl,-rpath,$KIT/lib -o quickstart && ./quickstart`. |
 
 Strategy classes run with `rr.backtest(StrategyClass, 'bars.csv', open_viewer=True)`, or as an object with `rr.backtest(StrategyClass(), 'bars.csv')`.
 

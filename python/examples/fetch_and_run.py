@@ -4,8 +4,8 @@
 Run from the python/ directory, with the package installed
 (pip install reamer-py):
 
-    # Alpaca crypto: no account or key needed. One ticker over four weeks
-    # fits inside Evaluation Mode; the multi-ticker runs below need a licence.
+    # Alpaca crypto: no account or key needed for the data. These runs
+    # need the 14-day trial or a licence.
     python3 examples/fetch_and_run.py alpaca-crypto BTC/USD \\
         --timeframe 1Hour --start 2025-01-01 --end 2025-01-29
 

@@ -15,8 +15,8 @@ The fetcher in fetchers/databento_bars.py reads the ohlcv-1s, -1m, -1h and
 multi-symbol file into one array per symbol. It returns {ticker: bars},
 which is what rr.backtest takes.
 
-The download asks for four weeks of one-minute bars, which fits inside
-Evaluation Mode for one symbol. Databento writes no bar for a minute with no
+The download asks for four weeks of one-minute bars, which runs on
+the 14-day trial or a licence. Databento writes no bar for a minute with no
 trades; the engine runs each bar until the next, so gaps need no filling.
 Equity prices from Databento are not adjusted for splits or dividends.
 
