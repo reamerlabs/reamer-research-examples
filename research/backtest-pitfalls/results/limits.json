@@ -8,7 +8,7 @@
   "signals": 12,
   "fills": 12,
   "expired": 0,
-  "pnl_per_share": 24.59
+  "pnl_per_share": 24.7
  },
  "grid": [
   {
@@ -17,7 +17,7 @@
    "signals": 13,
    "fills": 12,
    "expired": 1,
-   "pnl_per_share": 24.95
+   "pnl_per_share": 25.07
   },
   {
    "offset": 0.05,
@@ -25,7 +25,7 @@
    "signals": 12,
    "fills": 12,
    "expired": 0,
-   "pnl_per_share": 25.16
+   "pnl_per_share": 25.27
   },
   {
    "offset": 0.1,
@@ -33,7 +33,7 @@
    "signals": 13,
    "fills": 12,
    "expired": 1,
-   "pnl_per_share": 25.39
+   "pnl_per_share": 25.48
   },
   {
    "offset": 0.1,
@@ -41,7 +41,7 @@
    "signals": 12,
    "fills": 12,
    "expired": 0,
-   "pnl_per_share": 25.57
+   "pnl_per_share": 25.66
   },
   {
    "offset": 0.25,
@@ -49,7 +49,7 @@
    "signals": 14,
    "fills": 12,
    "expired": 2,
-   "pnl_per_share": 26.41
+   "pnl_per_share": 26.51
   },
   {
    "offset": 0.25,
@@ -57,7 +57,7 @@
    "signals": 13,
    "fills": 10,
    "expired": 3,
-   "pnl_per_share": 21.89
+   "pnl_per_share": 21.98
   },
   {
    "offset": 0.5,
@@ -65,7 +65,7 @@
    "signals": 17,
    "fills": 10,
    "expired": 7,
-   "pnl_per_share": 28.72
+   "pnl_per_share": 28.8
   },
   {
    "offset": 0.5,
@@ -73,7 +73,7 @@
    "signals": 15,
    "fills": 10,
    "expired": 5,
-   "pnl_per_share": 28.72
+   "pnl_per_share": 28.8
   }
  ]
 }

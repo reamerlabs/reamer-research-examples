@@ -22,11 +22,13 @@ they need the 14-day trial or a
 Without one, the engine stops each run with `rr.EvaluationLimit`, which
 names the limit.
 
-`results/` holds the output of the published runs, made on 15 December
-2026 with reamer-py 4.21.1 and yfinance 1.8.0. `daily.json` was made again
-on the same prices with reamer-py 4.28.1 on 26 December 2026, after a fix to
-how stops fill: the NVDA and AAPL stop exits in `adjusted` moved by up to 86
-cents, and every other figure stayed the same. Yahoo Finance revises its
+`results/` holds the output of the published runs. `survivors.json` was made
+on 15 December 2026 with reamer-py 4.21.1 and yfinance 1.8.0. `daily.json`
+and `limits.json` were made again on the same prices with reamer-py 4.29.0 on
+26 December 2026, after 4.28.1 changed how stops fill and 4.29.0 made `spread`
+the average spread: profits in `limits.json` rose by 8 to 12 cents a share, the
+AAPL and NVDA stop exits in `adjusted` moved by up to 86 cents, and the other
+daily figures moved only in their last digits. Yahoo Finance revises its
 data from time to time, and serves only about the last 30 days of 1-minute
 bars, so a later run of `fetch_intraday.py` and `limits.py` covers a later
 window. The price files themselves are not in this repository: the fetch
