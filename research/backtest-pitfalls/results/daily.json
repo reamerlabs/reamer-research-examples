@@ -468,7 +468,7 @@
     "stopped": true,
     "exit_date": "2020-08-31",
     "entry": 437.51,
-    "exit": 126.8,
+    "exit": 126.98,
     "return_pct": -71.0
    },
    "adjusted": {
@@ -482,8 +482,8 @@
     "stopped": true,
     "exit_date": "2024-06-10",
     "entry": 847.55,
-    "exit": 119.83,
-    "return_pct": -85.9
+    "exit": 120.69,
+    "return_pct": -85.8
    },
    "adjusted": {
     "stopped": false,
